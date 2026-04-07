@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="Encoding">
+    <file url="file://$PROJECT_DIR$/.gitignore" charset="UTF-16" />
+    <file url="file://$PROJECT_DIR$/LICENSE" charset="UTF-16" />
+    <file url="file://$PROJECT_DIR$/README.md" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/app.py" charset="UTF-16" />
+    <file url="file://$PROJECT_DIR$/check_environment.py" charset="UTF-16" />
+    <file url="file://$PROJECT_DIR$/check_model.py" charset="UTF-16" />
+    <file url="file://$PROJECT_DIR$/config.py" charset="UTF-16" />
+    <file url="file://$PROJECT_DIR$/file.py" charset="UTF-16" />
+    <file url="file://$PROJECT_DIR$/forms.py" charset="UTF-16" />
+    <file url="file://$PROJECT_DIR$/models.py" charset="UTF-16" />
+    <file url="file://$PROJECT_DIR$/requirements.t" charset="UTF-16" />
+    <file url="file://$PROJECT_DIR$/requirements.tx" charset="UTF-16" />
+    <file url="file://$PROJECT_DIR$/static/clips/1.mp4" charset="UTF-16" />
+    <file url="file://$PROJECT_DIR$/static/css/style.css" charset="UTF-16" />
+    <file url="file://$PROJECT_DIR$/static/js/main.js" charset="UTF-16" />
+    <file url="file://$PROJECT_DIR$/templates/about.html" charset="UTF-16" />
+    <file url="file://$PROJECT_DIR$/templates/candidate_detail.html" charset="UTF-16" />
+    <file url="file://$PROJECT_DIR$/templates/index.html" charset="UTF-16" />
+    <file url="file://$PROJECT_DIR$/templates/section1.html" charset="UTF-16" />
+    <file url="file://$PROJECT_DIR$/templates/section2.html" charset="UTF-16" />
+    <file url="file://$PROJECT_DIR$/templates/section3.html" charset="UTF-16" />
+    <file url="file://$PROJECT_DIR$/test_ocr_direct.py" charset="UTF-16" />
+    <file url="file://$PROJECT_DIR$/utils.py" charset="UTF-16" />
+  </component>
+</project>
