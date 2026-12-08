@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container-fluid px-0">
+    <h2 class="page-title mb-4"><i class="fas fa-users-cog me-2" style="color: #667eea;"></i>Manage Users</h2>
+
+    <div class="row g-4">
+        <div class="col-12 col-lg-4">
+            <div class="card">
+                <div class="card-header"><h5><i class="fas fa-user-plus"></i> Add User</h5></div>
+                <div class="card-body">
+                    <form method="POST" autocomplete="off">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="mb-3">
+                            <label class="form-label fw-bold" for="full_name">Full name</label>
+                            <input type="text" class="form-control" id="full_name" name="full_name" maxlength="100">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold" for="new_username">Username</label>
+                            <input type="text" class="form-control" id="new_username" name="username" required
+                                   pattern="[A-Za-z0-9_.\-]{3,40}" autocapitalize="none" spellcheck="false">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold" for="new_user_password">Password</label>
+                            <input type="password" class="form-control" id="new_user_password" name="password" minlength="10" autocomplete="new-password" required>
+                            <small class="text-muted">At least 10 characters, with letters and numbers.</small>
+                        </div>
+                        <div class="mb-4">
+                            <label class="form-label fw-bold" for="role">Role</label>
+                            <select class="form-select" id="role" name="role">
+                                {% for r in roles %}<option value="{{ r }}" {{ 'selected' if r == 'staff' }}>{{ r|capitalize }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100"><i class="fas fa-plus-circle me-2"></i>Create User</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-8">
+            <div class="card">
+                <div class="card-header"><h5><i class="fas fa-users"></i> Users ({{ users|length }})</h5></div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle table-stack mb-0">
+                            <thead>
+                                <tr><th>Username</th><th>Name</th><th>Role</th><th>Status</th><th>Last login</th><th>Actions</th></tr>
+                            </thead>
+                            <tbody>
+                            {% for u in users %}
+                                <tr>
+                                    <td data-label="Username"><strong>{{ u.username }}</strong></td>
+                                    <td data-label="Name">{{ u.full_name or '-' }}</td>
+                                    <td data-label="Role"><span class="badge bg-{{ 'primary' if u.role == 'admin' else 'secondary' }}">{{ u.role }}</span></td>
+                                    <td data-label="Status"><span class="badge bg-{{ 'success' if u.active else 'danger' }}">{{ 'Active' if u.active else 'Disabled' }}</span></td>
+                                    <td data-label="Last login">{{ u.last_login.strftime('%d/%m/%Y %H:%M') if u.last_login else 'Never' }}</td>
+                                    <td data-label="Actions">
+                                        <div class="d-flex flex-wrap gap-2 justify-content-end justify-content-md-start">
+                                            {% if u._id|string != current_user.id %}
+                                            <form method="POST" action="{{ url_for('auth.toggle_user', user_id=u._id) }}" class="m-0">
+                                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                <button class="btn btn-sm btn-outline-{{ 'danger' if u.active else 'success' }}" type="submit">
+                                                    {{ 'Disable' if u.active else 'Enable' }}
+                                                </button>
+                                            </form>
+                                            {% endif %}
+                                            <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse"
+                                                    data-bs-target="#reset-{{ u._id }}">Reset password</button>
+                                        </div>
+                                        <div class="collapse mt-2" id="reset-{{ u._id }}">
+                                            <form method="POST" action="{{ url_for('auth.reset_user_password', user_id=u._id) }}" class="d-flex gap-2">
+                                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                <input type="password" name="new_password" class="form-control form-control-sm" placeholder="New password" minlength="10" autocomplete="new-password" required>
+                                                <button class="btn btn-sm btn-primary" type="submit">Save</button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

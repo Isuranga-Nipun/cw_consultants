@@ -1,0 +1,38 @@
+# Production stack: app (gunicorn) + Caddy (automatic HTTPS)
+# MongoDB is MongoDB Atlas (managed) - set MONGO_URI in .env
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      APP_ENV: production
+      TRUST_PROXY: "true"
+    volumes:
+      - uploads:/data/uploads
+    expose:
+      - "8000"
+    mem_limit: 3g
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [app]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  uploads:
+  caddy_data:
+  caddy_config:
