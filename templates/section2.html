@@ -2,14 +2,14 @@
 
 {% block content %}
 <div class="container-fluid">
-    <h2 class="mb-4">
+    <h2 class="page-title mb-4">
         <i class="fas fa-chart-line me-2" style="color: #667eea;"></i>
         Section 2: Follow-ups and Statistics
     </h2>
 
     <!-- Summary Cards -->
     <div class="row mb-4">
-        <div class="col-md-3">
+        <div class="col-12 col-sm-6 col-xl-3 mb-3">
             <div class="card bg-primary text-white">
                 <div class="card-body">
                     <h5>Total Candidates</h5>
@@ -17,7 +17,7 @@
                 </div>
             </div>
         </div>
-        <div class="col-md-3">
+        <div class="col-12 col-sm-6 col-xl-3 mb-3">
             <div class="card bg-success text-white">
                 <div class="card-body">
                     <h5>Total Payments</h5>
@@ -25,7 +25,7 @@
                 </div>
             </div>
         </div>
-        <div class="col-md-3">
+        <div class="col-12 col-sm-6 col-xl-3 mb-3">
             <div class="card bg-warning text-white">
                 <div class="card-body">
                     <h5>Pending Payments</h5>
@@ -33,7 +33,7 @@
                 </div>
             </div>
         </div>
-        <div class="col-md-3">
+        <div class="col-12 col-sm-6 col-xl-3 mb-3">
             <div class="card bg-info text-white">
                 <div class="card-body">
                     <h5>Pending Docs</h5>
@@ -45,46 +45,46 @@
 
     <!-- Statistics Charts -->
     <div class="row mb-4">
-        <div class="col-md-6">
+        <div class="col-12 col-lg-6 mb-3 mb-lg-0">
             <div class="card">
                 <div class="card-header">
                     <h5><i class="fas fa-venus-mars me-2"></i>Gender Distribution</h5>
                 </div>
                 <div class="card-body">
-                    <canvas id="genderChart" style="height: 300px;"></canvas>
+                    <div class="chart-box"><canvas id="genderChart"></canvas></div>
                 </div>
             </div>
         </div>
-        <div class="col-md-6">
+        <div class="col-12 col-lg-6 mb-3 mb-lg-0">
             <div class="card">
                 <div class="card-header">
                     <h5><i class="fas fa-briefcase me-2"></i>Job Title Distribution</h5>
                 </div>
                 <div class="card-body">
-                    <canvas id="jobChart" style="height: 300px;"></canvas>
+                    <div class="chart-box"><canvas id="jobChart"></canvas></div>
                 </div>
             </div>
         </div>
     </div>
 
     <div class="row mb-4">
-        <div class="col-md-6">
+        <div class="col-12 col-lg-6 mb-3 mb-lg-0">
             <div class="card">
                 <div class="card-header">
                     <h5><i class="fas fa-passport me-2"></i>Passport Status</h5>
                 </div>
                 <div class="card-body">
-                    <canvas id="passportChart" style="height: 300px;"></canvas>
+                    <div class="chart-box"><canvas id="passportChart"></canvas></div>
                 </div>
             </div>
         </div>
-        <div class="col-md-6">
+        <div class="col-12 col-lg-6 mb-3 mb-lg-0">
             <div class="card">
                 <div class="card-header">
                     <h5><i class="fas fa-file-alt me-2"></i>Document Status</h5>
                 </div>
                 <div class="card-body">
-                    <canvas id="documentChart" style="height: 300px;"></canvas>
+                    <div class="chart-box"><canvas id="documentChart"></canvas></div>
                 </div>
             </div>
         </div>
@@ -98,7 +98,7 @@
                     <h5><i class="fas fa-calendar-alt me-2"></i>Monthly Registrations</h5>
                 </div>
                 <div class="card-body">
-                    <canvas id="monthlyChart" style="height: 300px;"></canvas>
+                    <div class="chart-box"><canvas id="monthlyChart"></canvas></div>
                 </div>
             </div>
         </div>
@@ -112,7 +112,7 @@
                     <h5><i class="fas fa-chart-pie me-2"></i>Payment Progress</h5>
                 </div>
                 <div class="card-body">
-                    <canvas id="paymentChart" style="height: 300px;"></canvas>
+                    <div class="chart-box"><canvas id="paymentChart"></canvas></div>
                 </div>
             </div>
         </div>
@@ -125,11 +125,12 @@
         </div>
         <div class="card-body">
             <div class="table-responsive">
-                <table class="table table-hover">
+                <table class="table table-hover table-stack">
                     <thead>
                         <tr>
                             <th>Name</th>
                             <th>Contact</th>
+                            <th>Applying Country</th>
                             <th>Passport Status</th>
                             <th>Total Payment</th>
                             <th>Remaining</th>
@@ -140,29 +141,30 @@
                     <tbody>
                         {% for candidate in candidates %}
                         <tr>
-                            <td>{{ candidate.full_name }}</td>
-                            <td>{{ candidate.mobile_no }}<br><small>{{ candidate.email }}</small></td>
-                            <td>
+                            <td data-label="Name">{{ candidate.full_name }}</td>
+                            <td data-label="Contact"><span>{{ candidate.mobile_no }}<br><small class="text-break">{{ candidate.email }}</small></span></td>
+                            <td data-label="Applying Country"><span><i class="fas fa-globe-europe me-1 text-primary"></i>{{ candidate.applying_country or 'N/A' }}</span></td>
+                            <td data-label="Passport Status">
                                 <span class="badge bg-{{ 'success' if candidate.passport_status == 'Having' else 'warning' }}">
                                     {{ candidate.passport_status }}
                                 </span>
                             </td>
-                            <td>LKR {{ "{:,.0f}".format(candidate.total_payment) }}</td>
-                            <td>
-                                {% if candidate.remaining_payment > 0 %}
+                            <td data-label="Total Payment">LKR {{ "{:,.0f}".format(candidate.total_payment or 0) }}</td>
+                            <td data-label="Remaining">
+                                {% if (candidate.remaining_payment or 0) > 0 %}
                                 <span class="text-danger">LKR {{ "{:,.0f}".format(candidate.remaining_payment) }}</span>
                                 {% else %}
                                 <span class="text-success">Completed</span>
                                 {% endif %}
                             </td>
-                            <td>
+                            <td data-label="Pending Documents">
                                 {% if candidate.pending_documents %}
                                 <span class="badge bg-warning">{{ candidate.pending_documents|length }}</span>
                                 {% else %}
                                 <span class="badge bg-success">None</span>
                                 {% endif %}
                             </td>
-                            <td>
+                            <td data-label="">
                                 <a href="{{ url_for('candidate_detail', candidate_id=candidate._id) }}" class="btn btn-sm btn-info">
                                     <i class="fas fa-eye"></i> View
                                 </a>

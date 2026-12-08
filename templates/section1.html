@@ -2,7 +2,7 @@
 
 {% block content %}
 <div class="container-fluid">
-    <h2 class="mb-4">
+    <h2 class="page-title mb-4">
         <i class="fas fa-user-plus me-2" style="color: #667eea;"></i>
         Candidate Registration
     </h2>
@@ -39,11 +39,11 @@
                     </div>
 
                     <!-- Candidate Photos -->
-                    <div class="col-md-6 mb-3">
+                    <div class="col-12 col-md-6 mb-3">
                         <label class="form-label fw-bold">
                             <i class="fas fa-images me-2 text-primary"></i>Candidate Photos (Max 4)
                         </label>
-                        <div class="input-group">
+                        <div class="input-group media-input-group">
                             {{ form.photos(class="form-control", accept="image/*", id="photos_input", multiple=true) }}
                             <button type="button" class="btn btn-outline-primary" onclick="openCamera('photos')">
                                 <i class="fas fa-camera me-1"></i> Take Photo
@@ -57,11 +57,11 @@
                     </div>
 
                     <!-- Candidate Videos -->
-<div class="col-md-6 mb-3">
+<div class="col-12 col-md-6 mb-3">
     <label class="form-label fw-bold">
         <i class="fas fa-video me-2 text-danger"></i>Candidate Videos (Max 3)
     </label>
-    <div class="input-group">
+    <div class="input-group media-input-group">
         {{ form.videos(class="form-control", accept="video/*", id="videos_input", multiple=true) }}
         <button type="button" class="btn btn-outline-primary" onclick="openCamera('videos')">
             <i class="fas fa-video me-1"></i> Record Video
@@ -75,11 +75,11 @@
 </div>
 
                     <!-- Passport Photo -->
-                    <div class="col-md-6 mb-3">
+                    <div class="col-12 col-md-6 mb-3">
                         <label class="form-label fw-bold">
                             <i class="fas fa-passport me-2 text-success"></i>Passport Photo *
                         </label>
-                        <div class="input-group">
+                        <div class="input-group media-input-group">
                             {{ form.passport_photo(class="form-control", accept="image/*", id="passport_photo") }}
                             <button type="button" class="btn btn-outline-primary" onclick="openCamera('passport')">
                                 <i class="fas fa-camera me-1"></i> Take Photo
@@ -94,11 +94,11 @@
                     </div>
 
                     <!-- NIC Photo -->
-                    <div class="col-md-6 mb-3">
+                    <div class="col-12 col-md-6 mb-3">
                         <label class="form-label fw-bold">
                             <i class="fas fa-id-card me-2 text-warning"></i>NIC Photo (Optional)
                         </label>
-                        <div class="input-group">
+                        <div class="input-group media-input-group">
                             {{ form.nic_photo(class="form-control", accept="image/*", id="nic_photo") }}
                             <button type="button" class="btn btn-outline-primary" onclick="openCamera('nic')">
                                 <i class="fas fa-camera me-1"></i> Take Photo
@@ -123,74 +123,109 @@
                     </div>
 
                     <!-- OCR Extracted Fields (Now editable) -->
-                    <div class="col-md-6 mb-3">
+                    <div class="col-12 col-md-6 mb-3">
                         <label class="form-label fw-bold">Full Name *</label>
                         {{ form.full_name(class="form-control", id="full_name", placeholder="Enter full name or will be auto-filled") }}
                     </div>
-                    <div class="col-md-6 mb-3">
+                    <div class="col-12 col-md-6 mb-3">
                         <label class="form-label fw-bold">Surname</label>
-                        <input type="text" class="form-control" id="surname" name="surname" placeholder="Enter surname or will be auto-filled">
+                        <input type="text" class="form-control" id="surname" name="surname" value="{{ request.form.get('surname', '') }}" maxlength="100" placeholder="Enter surname or will be auto-filled">
                     </div>
-                    <div class="col-md-6 mb-3">
+                    <div class="col-12 col-md-6 mb-3">
                         <label class="form-label fw-bold">Other Names</label>
-                        <input type="text" class="form-control" id="other_names" name="other_names" placeholder="Enter other names or will be auto-filled">
+                        <input type="text" class="form-control" id="other_names" name="other_names" value="{{ request.form.get('other_names', '') }}" maxlength="200" placeholder="Enter other names or will be auto-filled">
                     </div>
-                    <div class="col-md-6 mb-3">
+                    <div class="col-12 col-md-6 mb-3">
                         <label class="form-label fw-bold">Email *</label>
-                        {{ form.email(class="form-control", placeholder="Enter email address") }}
+                        {{ form.email(class="form-control", placeholder="Enter email address", type="email", inputmode="email") }}
                     </div>
 
-                    <div class="col-md-6 mb-3">
+                    <div class="col-12 col-md-6 mb-3">
                         <label class="form-label fw-bold">Address Line 1 *</label>
                         {{ form.address_line1(class="form-control", placeholder="Street address") }}
                     </div>
-                    <div class="col-md-6 mb-3">
+                    <div class="col-12 col-md-6 mb-3">
                         <label class="form-label fw-bold">Address Line 2</label>
                         {{ form.address_line2(class="form-control", placeholder="Apartment, suite, etc.") }}
                     </div>
 
-                    <div class="col-md-3 mb-3">
+                    <div class="col-12 col-sm-6 col-lg-3 mb-3">
                         <label class="form-label fw-bold">Birthday *</label>
-                        {{ form.birthday(class="form-control", id="birthday", placeholder="DD/MM/YYYY") }}
+                        {{ form.birthday(class="form-control", id="birthday", placeholder="DD/MM/YYYY", inputmode="numeric") }}
                     </div>
-                    <div class="col-md-3 mb-3">
+                    <div class="col-12 col-sm-6 col-lg-3 mb-3">
                         <label class="form-label fw-bold">Gender *</label>
                         {{ form.gender(class="form-select") }}
                     </div>
-                    <div class="col-md-3 mb-3">
+                    <div class="col-12 col-sm-6 col-lg-3 mb-3">
                         <label class="form-label fw-bold">Age</label>
                         {{ form.age(class="form-control", id="age", readonly=true) }}
                     </div>
-                    <div class="col-md-3 mb-3">
+                    <div class="col-12 col-sm-6 col-lg-3 mb-3">
                         <label class="form-label fw-bold">Mobile No *</label>
-                        {{ form.mobile_no(class="form-control", placeholder="+94 XXX XXX XXX") }}
+                        {{ form.mobile_no(class="form-control", placeholder="+94 XXX XXX XXX", type="tel", inputmode="tel", autocomplete="off") }}
                     </div>
 
-                    <div class="col-md-4 mb-3">
+                    <div class="col-12 col-sm-6 col-lg-4 mb-3">
                         <label class="form-label fw-bold">Current Job</label>
                         {{ form.current_job(class="form-control", placeholder="e.g., Software Engineer") }}
                     </div>
-                    <div class="col-md-4 mb-3">
+                    <div class="col-12 col-sm-6 col-lg-4 mb-3">
                         <label class="form-label fw-bold">NIC No</label>
                         {{ form.nic_no(class="form-control", id="nic_no", placeholder="Will be auto-filled") }}
                         <small class="text-muted" id="nic_format"></small>
                     </div>
-                    <div class="col-md-4 mb-3">
+                    <div class="col-12 col-sm-6 col-lg-4 mb-3">
                         <label class="form-label fw-bold">Job Title *</label>
                         {{ form.job_title(class="form-select") }}
                     </div>
 
-                    <div class="col-md-4 mb-3">
+                    <div class="col-12 col-sm-6 col-lg-4 mb-3">
                         <label class="form-label fw-bold">Passport Status *</label>
                         {{ form.passport_status(class="form-select", id="passport_status") }}
                     </div>
-                    <div class="col-md-4 mb-3" id="passport_no_field">
+                    <div class="col-12 col-sm-6 col-lg-4 mb-3" id="passport_no_field">
                         <label class="form-label fw-bold">Passport ID</label>
                         {{ form.passport_no(class="form-control", id="passport_no", placeholder="P1234567 or N1234567") }}
                     </div>
-                    <div class="col-md-4 mb-3">
+                    <div class="col-12 col-sm-6 col-lg-4 mb-3">
                         <label class="form-label fw-bold">Visa Refusals *</label>
                         {{ form.visa_refusals(class="form-select", id="visa_refusals") }}
+                    </div>
+
+                    <div class="col-12 col-sm-6 col-lg-4 mb-3">
+                        <label class="form-label fw-bold"><i class="fas fa-globe-europe me-1" style="color:#667eea;"></i>Applying Country *</label>
+                        <select name="applying_country" id="applying_country" class="form-select" required>
+                            <option value="" {{ 'selected' if not request.form.get('applying_country') }} disabled>Select applying country</option>
+                            <option value="Austria" {{ 'selected' if request.form.get('applying_country') == 'Austria' }}>Austria</option>
+                            <option value="Belgium" {{ 'selected' if request.form.get('applying_country') == 'Belgium' }}>Belgium</option>
+                            <option value="Bulgaria" {{ 'selected' if request.form.get('applying_country') == 'Bulgaria' }}>Bulgaria</option>
+                            <option value="Croatia" {{ 'selected' if request.form.get('applying_country') == 'Croatia' }}>Croatia</option>
+                            <option value="Cyprus" {{ 'selected' if request.form.get('applying_country') == 'Cyprus' }}>Cyprus</option>
+                            <option value="Czech Republic" {{ 'selected' if request.form.get('applying_country') == 'Czech Republic' }}>Czech Republic</option>
+                            <option value="Denmark" {{ 'selected' if request.form.get('applying_country') == 'Denmark' }}>Denmark</option>
+                            <option value="Estonia" {{ 'selected' if request.form.get('applying_country') == 'Estonia' }}>Estonia</option>
+                            <option value="Finland" {{ 'selected' if request.form.get('applying_country') == 'Finland' }}>Finland</option>
+                            <option value="France" {{ 'selected' if request.form.get('applying_country') == 'France' }}>France</option>
+                            <option value="Germany" {{ 'selected' if request.form.get('applying_country') == 'Germany' }}>Germany</option>
+                            <option value="Greece" {{ 'selected' if request.form.get('applying_country') == 'Greece' }}>Greece</option>
+                            <option value="Hungary" {{ 'selected' if request.form.get('applying_country') == 'Hungary' }}>Hungary</option>
+                            <option value="Ireland" {{ 'selected' if request.form.get('applying_country') == 'Ireland' }}>Ireland</option>
+                            <option value="Italy" {{ 'selected' if request.form.get('applying_country') == 'Italy' }}>Italy</option>
+                            <option value="Latvia" {{ 'selected' if request.form.get('applying_country') == 'Latvia' }}>Latvia</option>
+                            <option value="Lithuania" {{ 'selected' if request.form.get('applying_country') == 'Lithuania' }}>Lithuania</option>
+                            <option value="Luxembourg" {{ 'selected' if request.form.get('applying_country') == 'Luxembourg' }}>Luxembourg</option>
+                            <option value="Malta" {{ 'selected' if request.form.get('applying_country') == 'Malta' }}>Malta</option>
+                            <option value="Netherlands" {{ 'selected' if request.form.get('applying_country') == 'Netherlands' }}>Netherlands</option>
+                            <option value="Poland" {{ 'selected' if request.form.get('applying_country') == 'Poland' }}>Poland</option>
+                            <option value="Portugal" {{ 'selected' if request.form.get('applying_country') == 'Portugal' }}>Portugal</option>
+                            <option value="Romania" {{ 'selected' if request.form.get('applying_country') == 'Romania' }}>Romania</option>
+                            <option value="Slovakia" {{ 'selected' if request.form.get('applying_country') == 'Slovakia' }}>Slovakia</option>
+                            <option value="Slovenia" {{ 'selected' if request.form.get('applying_country') == 'Slovenia' }}>Slovenia</option>
+                            <option value="Spain" {{ 'selected' if request.form.get('applying_country') == 'Spain' }}>Spain</option>
+                            <option value="Sweden" {{ 'selected' if request.form.get('applying_country') == 'Sweden' }}>Sweden</option>
+                            <option value="Other European Country" {{ 'selected' if request.form.get('applying_country') == 'Other European Country' }}>Other European Country</option>
+                        </select>
                     </div>
 
                     <div class="col-md-12 mb-3" id="visa_refusal_details_field" style="display: none;">
@@ -209,9 +244,9 @@
                     </div>
 
                     <!-- Police Report -->
-                    <div class="col-md-4 mb-3">
+                    <div class="col-12 col-sm-6 col-lg-4 mb-3">
                         <label class="form-label fw-bold">Police Report</label>
-                        <select name="police_report" class="form-select mb-2" id="police_report" onchange="toggleDocumentUpload('police')">
+                        <select name="police_report" class="form-select mb-2" id="police_report" onchange="toggleDocumentUpload('police', 'police_report')">
                             <option value="Pending">Pending</option>
                             <option value="Having">Having</option>
                         </select>
@@ -223,9 +258,9 @@
                     </div>
 
                     <!-- GS Report -->
-                    <div class="col-md-4 mb-3">
+                    <div class="col-12 col-sm-6 col-lg-4 mb-3">
                         <label class="form-label fw-bold">GS Report</label>
-                        <select name="gs_report" class="form-select mb-2" id="gs_report" onchange="toggleDocumentUpload('gs')">
+                        <select name="gs_report" class="form-select mb-2" id="gs_report" onchange="toggleDocumentUpload('gs', 'gs_report')">
                             <option value="Pending">Pending</option>
                             <option value="Having">Having</option>
                         </select>
@@ -237,9 +272,9 @@
                     </div>
 
                     <!-- Birth Certificate -->
-                    <div class="col-md-4 mb-3">
+                    <div class="col-12 col-sm-6 col-lg-4 mb-3">
                         <label class="form-label fw-bold">Birth Certificate</label>
-                        <select name="birth_certificate" class="form-select mb-2" id="birth_certificate" onchange="toggleDocumentUpload('birth')">
+                        <select name="birth_certificate" class="form-select mb-2" id="birth_certificate" onchange="toggleDocumentUpload('birth', 'birth_certificate')">
                             <option value="Pending">Pending</option>
                             <option value="Having">Having</option>
                         </select>
@@ -252,7 +287,7 @@
 
                     <div class="col-md-12 mb-3">
                         <label class="form-label fw-bold">Other Document</label>
-                        <input type="text" name="other_doc" class="form-control" placeholder="Document name if any">
+                        <input type="text" name="other_doc" class="form-control" value="{{ request.form.get('other_doc', '') }}" maxlength="200" placeholder="Document name if any">
                     </div>
                 </div>
 
@@ -265,9 +300,9 @@
                         </h5>
                     </div>
 
-                    <div class="col-md-6 mb-3">
+                    <div class="col-12 col-md-6 mb-3">
                         <label class="form-label fw-bold">Total Payment (LKR)</label>
-                        {{ form.total_payment(class="form-control", step="0.01", placeholder="Enter total amount") }}
+                        {{ form.total_payment(class="form-control", step="0.01", min="0", placeholder="Enter total amount", inputmode="decimal") }}
                     </div>
 
                     <div class="col-md-12">
@@ -278,11 +313,11 @@
                     </div>
                 </div>
 
-                <div class="mt-4 text-center">
+                <div class="mt-4 d-flex flex-column flex-sm-row justify-content-center gap-3">
                     <button type="submit" class="btn btn-primary btn-lg px-5">
                         <i class="fas fa-save me-2"></i> Register Candidate
                     </button>
-                    <button type="reset" class="btn btn-secondary btn-lg px-5 ms-3">
+                    <button type="reset" class="btn btn-secondary btn-lg px-5">
                         <i class="fas fa-undo me-2"></i> Reset
                     </button>
                 </div>
@@ -293,7 +328,7 @@
 
 <!-- Camera Modal -->
 <div class="modal fade" id="cameraModal" tabindex="-1" aria-labelledby="cameraModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-fullscreen-sm-down">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title" id="cameraModalLabel">Take Photo / Record Video</h5>
@@ -301,10 +336,13 @@
             </div>
             <div class="modal-body text-center">
                 <div class="camera-container mb-3">
-                    <video id="cameraPreview" autoplay playsinline style="width: 100%; max-height: 400px; background: #000; border-radius: 10px;"></video>
+                    <video id="cameraPreview" autoplay playsinline muted style="width: 100%; max-height: 60vh; background: #000; border-radius: 10px; object-fit: contain;"></video>
                     <canvas id="cameraCanvas" style="display: none;"></canvas>
                 </div>
-                <div class="camera-controls">
+                <div class="camera-controls d-flex flex-wrap justify-content-center gap-2">
+                    <button type="button" class="btn btn-outline-secondary" id="switchCameraBtn" title="Switch camera">
+                        <i class="fas fa-sync-alt me-1"></i> Switch
+                    </button>
                     <button type="button" class="btn btn-danger" id="stopCameraBtn" onclick="stopCamera()">
                         <i class="fas fa-stop me-1"></i> Stop Camera
                     </button>
@@ -371,8 +409,8 @@
     }
 
     // Toggle document upload fields
-    function toggleDocumentUpload(docType) {
-        const select = document.getElementById(docType + '_report');
+    function toggleDocumentUpload(docType, fieldId) {
+        const select = document.getElementById(fieldId);
         const container = document.getElementById(docType + '_upload_container');
 
         if (select.value === 'Having') {
@@ -380,15 +418,16 @@
         } else {
             container.style.display = 'none';
             // Clear file input when switching to Pending
-            document.getElementById(docType + '_report_file').value = '';
-            document.getElementById(docType + '_report_preview').innerHTML = '';
+            document.getElementById(fieldId + '_file').value = '';
+            document.getElementById(fieldId + '_preview').innerHTML = '';
         }
     }
 
     // Preview document files
     function previewDocumentFile(file, docType) {
         const reader = new FileReader();
-        const previewDiv = document.getElementById(docType + '_report_preview');
+        const previewDiv = document.getElementById(docType === 'birth' ? 'birth_certificate_preview' : docType + '_report_preview');
+        const safeName = escapeHtml(file.name);
 
         reader.onload = function(e) {
             if (file.type.startsWith('image/')) {
@@ -396,23 +435,26 @@
             } else if (file.type === 'application/pdf') {
                 previewDiv.innerHTML = `
                     <div class="alert alert-info p-2">
-                        <i class="fas fa-file-pdf me-2"></i> PDF: ${file.name}
+                        <i class="fas fa-file-pdf me-2"></i> PDF: ${safeName}
                     </div>`;
             } else if (file.type.includes('word') || file.name.endsWith('.doc') || file.name.endsWith('.docx')) {
                 previewDiv.innerHTML = `
                     <div class="alert alert-info p-2">
-                        <i class="fas fa-file-word me-2"></i> Word: ${file.name}
+                        <i class="fas fa-file-word me-2"></i> Word: ${safeName}
                     </div>`;
             } else {
                 previewDiv.innerHTML = `
                     <div class="alert alert-secondary p-2">
-                        <i class="fas fa-file me-2"></i> ${file.name}
+                        <i class="fas fa-file me-2"></i> ${safeName}
                     </div>`;
             }
         };
 
+        // Images are read as data URLs; other files only need their name
         if (file.type.startsWith('image/')) {
             reader.readAsDataURL(file);
+        } else {
+            reader.onload({target: {result: ''}});
         }
     }
 
@@ -500,8 +542,11 @@
             document.getElementById('startRecordingBtn').style.display = 'none';
         }
 
+        // Documents use the rear camera on phones/tablets, people photos the front camera
+        currentFacing = (type === 'passport' || type === 'nic') ? 'environment' : 'user';
+
         // Show modal
-        const cameraModal = new bootstrap.Modal(document.getElementById('cameraModal'));
+        const cameraModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('cameraModal'));
         cameraModal.show();
 
         // Start camera
@@ -509,9 +554,18 @@
     }
 
     // Start camera
+    let currentFacing = 'user';
     function startCamera(isVideo = false) {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            alert('Camera is not available. Please use HTTPS and a supported browser, or upload a file instead.');
+            return;
+        }
+        if (currentStream) {
+            currentStream.getTracks().forEach(track => track.stop());
+            currentStream = null;
+        }
         const constraints = {
-            video: true,
+            video: { facingMode: { ideal: currentFacing }, width: { ideal: 1920 }, height: { ideal: 1080 } },
             audio: isVideo
         };
 
@@ -609,6 +663,12 @@
                 performOCR(file, currentMediaType);
             }
         }, 'image/jpeg');
+    });
+
+    // Switch between front and rear camera
+    document.getElementById('switchCameraBtn').addEventListener('click', function () {
+        currentFacing = currentFacing === 'user' ? 'environment' : 'user';
+        startCamera(currentMediaType === 'videos');
     });
 
     // Start recording
@@ -738,7 +798,18 @@
         formData.append('doc_type', docType);
 
         // Show loading modal
-        var loadingModal = new bootstrap.Modal(document.getElementById('ocrLoadingModal'));
+        // Hide safely even if the response arrives before the modal finished opening
+        var loadingEl = document.getElementById('ocrLoadingModal');
+        var loadingModal = bootstrap.Modal.getOrCreateInstance(loadingEl);
+        var loadingShown = false, hideRequested = false;
+        loadingEl.addEventListener('shown.bs.modal', function () {
+            loadingShown = true;
+            if (hideRequested) loadingModal.hide();
+        }, { once: true });
+        loadingModal.hideSafe = function () {
+            hideRequested = true;
+            if (loadingShown) loadingModal.hide();
+        };
         loadingModal.show();
 
         // Update status
@@ -762,7 +833,7 @@
             });
         })
         .then(({status, data}) => {
-            loadingModal.hide();
+            loadingModal.hideSafe();
             console.log('OCR Response:', data);
 
             if (data.success) {
@@ -778,20 +849,13 @@
                 }, 3000);
             } else {
                 // Show error message
-                statusDiv.innerHTML = '<div class="alert alert-danger">OCR failed: ' + (data.error || 'Unknown error') + '</div>';
-                console.error('OCR Error:', data);
-
-                // Show debug info if available
-                if (data.debug) {
-                    console.log('Debug info:', data.debug);
-                    statusDiv.innerHTML += `<small class="text-muted">Debug: ${data.debug}</small>`;
-                }
+                statusDiv.innerHTML = '<div class="alert alert-warning">OCR could not read this image: ' + escapeHtml(data.error || 'Unknown error') + '. Please enter the details manually.</div>';
             }
         })
         .catch(error => {
             console.error('Fetch Error:', error);
-            loadingModal.hide();
-            statusDiv.innerHTML = '<div class="alert alert-danger">Network error: ' + error.message + '</div>';
+            loadingModal.hideSafe();
+            statusDiv.innerHTML = '<div class="alert alert-danger">Network error: ' + escapeHtml(error.message) + '</div>';
         });
     }
 
@@ -808,13 +872,13 @@
         var nicNo = data.nic_no || 'Not detected';
 
         content.innerHTML = `
-            <div class="col-md-4"><strong>Full Name:</strong> ${fullName}</div>
-            <div class="col-md-4"><strong>Surname:</strong> ${surname}</div>
-            <div class="col-md-4"><strong>Other Names:</strong> ${otherNames}</div>
-            <div class="col-md-3"><strong>Passport ID:</strong> ${passportId}</div>
-            <div class="col-md-3"><strong>Birthday:</strong> ${birthday}</div>
-            <div class="col-md-3"><strong>Age:</strong> ${data.age || 'N/A'}</div>
-            <div class="col-md-3"><strong>NIC:</strong> ${nicNo}</div>
+            <div class="col-12 col-md-4"><strong>Full Name:</strong> ${escapeHtml(fullName)}</div>
+            <div class="col-12 col-md-4"><strong>Surname:</strong> ${escapeHtml(surname)}</div>
+            <div class="col-12 col-md-4"><strong>Other Names:</strong> ${escapeHtml(otherNames)}</div>
+            <div class="col-6 col-md-3"><strong>Passport ID:</strong> ${escapeHtml(passportId)}</div>
+            <div class="col-6 col-md-3"><strong>Birthday:</strong> ${escapeHtml(birthday)}</div>
+            <div class="col-6 col-md-3"><strong>Age:</strong> ${escapeHtml(data.age || 'N/A')}</div>
+            <div class="col-6 col-md-3"><strong>NIC:</strong> ${escapeHtml(nicNo)}</div>
         `;
 
         preview.style.display = 'block';
@@ -841,13 +905,13 @@
         var confidence = data.confidence ? (data.confidence * 100).toFixed(1) + '%' : 'N/A';
 
         content.innerHTML = `
-            <div class="col-md-6"><strong>NIC Number:</strong> ${nicNo}</div>
-            <div class="col-md-6"><strong>Confidence:</strong> ${confidence}</div>
+            <div class="col-12 col-md-6"><strong>NIC Number:</strong> ${escapeHtml(nicNo)}</div>
+            <div class="col-12 col-md-6"><strong>Confidence:</strong> ${escapeHtml(confidence)}</div>
         `;
 
         if (data.alternatives && data.alternatives.length > 0) {
             var alternatives = data.alternatives.map(a => a[0] + ' (' + (a[1]*100).toFixed(0) + '%)').join(', ');
-            content.innerHTML += `<div class="col-md-12 mt-2"><small>Alternatives: ${alternatives}</small></div>`;
+            content.innerHTML += `<div class="col-md-12 mt-2"><small>Alternatives: ${escapeHtml(alternatives)}</small></div>`;
         }
 
         preview.style.display = 'block';

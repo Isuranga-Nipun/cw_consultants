@@ -3,13 +3,13 @@
 {% block content %}
 <div class="container-fluid">
     <!-- Page Header with Animation -->
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2 class="animate__animated animate__fadeInLeft">
+    <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-4">
+        <h2 class="page-title mb-0 animate__animated animate__fadeInLeft">
             <i class="fas fa-tachometer-alt me-2" style="color: #667eea;"></i>
             Dashboard
         </h2>
         <div class="animate__animated animate__fadeInRight">
-            <span class="badge bg-primary p-3">
+            <span class="badge bg-primary p-2 p-md-3">
                 <i class="fas fa-calendar-alt me-2"></i>{{ now.strftime('%d %B, %Y') }}
             </span>
         </div>
@@ -18,7 +18,7 @@
     <!-- Statistics Cards - Clickable -->
     <div class="row mb-4">
         <!-- Total Candidates Card -->
-        <div class="col-md-3 mb-3">
+        <div class="col-12 col-sm-6 col-xl-3 mb-3">
             <div class="stat-card" style="background: linear-gradient(135deg, #2193b0, #6dd5ed); cursor: pointer;"
                  data-bs-toggle="modal" data-bs-target="#candidatesModal">
                 <h3>{{ total_candidates }}</h3>
@@ -31,7 +31,7 @@
         </div>
 
         <!-- Total Payments Card -->
-        <div class="col-md-3 mb-3">
+        <div class="col-12 col-sm-6 col-xl-3 mb-3">
             <div class="stat-card" style="background: linear-gradient(135deg, #ee0979, #ff6a00); cursor: pointer;"
                  data-bs-toggle="modal" data-bs-target="#paymentsModal">
                 <h3>LKR {{ "{:,.0f}".format(total_payments) }}</h3>
@@ -44,7 +44,7 @@
         </div>
 
         <!-- Remaining Payments Card -->
-        <div class="col-md-3 mb-3">
+        <div class="col-12 col-sm-6 col-xl-3 mb-3">
             <div class="stat-card" style="background: linear-gradient(135deg, #11998e, #38ef7d); cursor: pointer;"
                  data-bs-toggle="modal" data-bs-target="#remainingModal">
                 <h3>LKR {{ "{:,.0f}".format(total_remaining) }}</h3>
@@ -57,7 +57,7 @@
         </div>
 
         <!-- Pending Documents Card -->
-        <div class="col-md-3 mb-3">
+        <div class="col-12 col-sm-6 col-xl-3 mb-3">
             <div class="stat-card" style="background: linear-gradient(135deg, #8e2de2, #4a00e0); cursor: pointer;"
                  data-bs-toggle="modal" data-bs-target="#documentsModal">
                 <h3>{{ pending_docs }}</h3>
@@ -73,7 +73,7 @@
     <!-- Video Row - Two videos side by side -->
     <div class="row mb-4">
         <!-- Romania Video Section (YouTube) -->
-        <div class="col-md-6 mb-3">
+        <div class="col-12 col-lg-6 mb-3">
             <div class="card h-100">
                 <div class="card-header">
                     <h5><i class="fab fa-youtube me-2 text-danger"></i>Discover Romania</h5>
@@ -109,7 +109,7 @@
         </div>
 
         <!-- Local Video Section -->
-        <div class="col-md-6 mb-3">
+        <div class="col-12 col-lg-6 mb-3">
             <div class="card h-100">
                 <div class="card-header">
                     <h5><i class="fas fa-video me-2 text-primary"></i>Camith Weerasinghe</h5>
@@ -135,23 +135,22 @@
     <!-- Statistics Charts Row -->
     <div class="row mb-4">
         <!-- Success Rate Chart -->
-        <div class="col-md-4 mb-3">
+        <div class="col-12 col-md-6 col-xl-4 mb-3">
             <div class="card h-100">
                 <div class="card-header">
                     <h5><i class="fas fa-check-circle me-2 text-success"></i>Success Rate</h5>
                 </div>
                 <div class="card-body">
-                    <canvas id="successRateChart" style="height: 250px;"></canvas>
+                    <div class="chart-box sm"><canvas id="successRateChart"></canvas></div>
                     <div class="text-center mt-3">
-                        {% set total_candidates_with_docs = 0 %}
+                        {% set ns = namespace(with_docs=0) %}
                         {% for candidate in all_candidates %}
-                            {% if candidate.documents.police_report == 'Having' or
-                                  candidate.documents.gs_report == 'Having' or
-                                  candidate.documents.birth_certificate == 'Having' %}
-                                {% set total_candidates_with_docs = total_candidates_with_docs + 1 %}
+                            {% set d = candidate.documents or {} %}
+                            {% if d.police_report == 'Having' or d.gs_report == 'Having' or d.birth_certificate == 'Having' %}
+                                {% set ns.with_docs = ns.with_docs + 1 %}
                             {% endif %}
                         {% endfor %}
-                        {% set success_rate = (total_candidates_with_docs / total_candidates * 100) if total_candidates > 0 else 0 %}
+                        {% set success_rate = (ns.with_docs / total_candidates * 100) if total_candidates > 0 else 0 %}
                         <h3 class="text-success">{{ "%.1f"|format(success_rate) }}%</h3>
                         <p class="text-muted">Candidates with complete documents</p>
                     </div>
@@ -160,13 +159,13 @@
         </div>
 
         <!-- Monthly Payout Chart -->
-        <div class="col-md-4 mb-3">
+        <div class="col-12 col-md-6 col-xl-4 mb-3">
             <div class="card h-100">
                 <div class="card-header">
                     <h5><i class="fas fa-chart-line me-2 text-primary"></i>Monthly Payout</h5>
                 </div>
                 <div class="card-body">
-                    <canvas id="monthlyPayoutChart" style="height: 250px;"></canvas>
+                    <div class="chart-box sm"><canvas id="monthlyPayoutChart"></canvas></div>
                     <div class="text-center mt-3">
                         <h3 class="text-primary">LKR {{ "{:,.0f}".format(total_payments - total_remaining) }}</h3>
                         <p class="text-muted">Total collected so far</p>
@@ -176,13 +175,13 @@
         </div>
 
         <!-- Document Completion Chart -->
-        <div class="col-md-4 mb-3">
+        <div class="col-12 col-md-6 col-xl-4 mb-3">
             <div class="card h-100">
                 <div class="card-header">
                     <h5><i class="fas fa-file-alt me-2 text-warning"></i>Document Completion</h5>
                 </div>
                 <div class="card-body">
-                    <canvas id="documentCompletionChart" style="height: 250px;"></canvas>
+                    <div class="chart-box sm"><canvas id="documentCompletionChart"></canvas></div>
                     <div class="text-center mt-3">
                         <div class="row">
                             <div class="col-4">
@@ -213,7 +212,7 @@
     <!-- Government Site and Monthly Registrations Row -->
     <div class="row mb-4">
         <!-- Romanian Government Site Section - FIXED -->
-        <div class="col-md-6 mb-3">
+        <div class="col-12 col-lg-6 mb-3">
             <div class="card h-100">
                 <div class="card-header">
                     <h5><i class="fas fa-landmark me-2" style="color: #667eea;"></i>Romanian Government</h5>
@@ -228,14 +227,14 @@
                     <div class="gov-preview-container" style="height: 300px; border-radius: 10px; overflow: hidden; position: relative; background: linear-gradient(135deg, #f5f7fa 0%, #e9ecf2 100%);">
                         <div style="width: 100%; height: 100%; position: relative;">
                             <!-- Government site snapshot image -->
-                            <img src="https://www.gov.ro/themes/gov/images/logo.png"
+                            <img src="https://www.gov.ro/themes/gov/images/logo.png" alt=""
                                  style="position: absolute; top: 20px; left: 20px; width: 60px; opacity: 0.3;">
                             <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; width: 100%; padding: 20px;">
                                 <i class="fas fa-globe fa-4x text-primary mb-3"></i>
                                 <h5>www.gov.ro</h5>
                                 <p class="text-muted">Official website of the Romanian Government</p>
                                 <div class="mt-3">
-                                    <a href="https://www.gov.ro/en" target="_blank" class="btn btn-primary btn-lg">
+                                    <a href="https://www.gov.ro/en" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-lg">
                                         <i class="fas fa-external-link-alt me-2"></i> Visit Official Website
                                     </a>
                                 </div>
@@ -252,7 +251,7 @@
                             <span class="badge bg-success">Verified Source</span>
                             <small class="text-muted ms-2">romania.gov</small>
                         </div>
-                        <a href="https://www.gov.ro/en" target="_blank" class="btn btn-sm btn-outline-primary">
+                        <a href="https://www.gov.ro/en" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary">
                             <i class="fas fa-external-link-alt me-1"></i> Open in New Tab
                         </a>
                     </div>
@@ -261,13 +260,13 @@
         </div>
 
         <!-- Monthly Registrations Chart - SEPARATE CARD -->
-        <div class="col-md-6 mb-3">
+        <div class="col-12 col-lg-6 mb-3">
             <div class="card h-100">
                 <div class="card-header">
                     <h5><i class="fas fa-calendar-alt me-2" style="color: #667eea;"></i>Monthly Registrations</h5>
                 </div>
                 <div class="card-body">
-                    <canvas id="monthlyRegistrationsChart" style="height: 300px; width: 100%;"></canvas>
+                    <div class="chart-box"><canvas id="monthlyRegistrationsChart"></canvas></div>
                     <div class="text-center mt-3">
                         <div class="row">
                             <div class="col-4">
@@ -292,12 +291,12 @@
     <!-- Recent Candidates and Follow-ups Row -->
     <div class="row">
         <!-- Recent Candidates Card -->
-        <div class="col-md-6 mb-3">
+        <div class="col-12 col-lg-6 mb-3">
             <div class="card h-100">
                 <div class="card-header">
                     <h5><i class="fas fa-users me-2" style="color: #667eea;"></i>Recent Candidates</h5>
                 </div>
-                <div class="card-body" style="height: 400px; overflow-y: auto;">
+                <div class="card-body" style="max-height: 400px; overflow-y: auto;">
                     <div class="list-group">
                         {% for candidate in recent_candidates %}
                         <a href="{{ url_for('candidate_detail', candidate_id=candidate._id) }}" class="list-group-item list-group-item-action">
@@ -326,7 +325,7 @@
         </div>
 
         <!-- Follow-ups Dashboard -->
-        <div class="col-md-6 mb-3">
+        <div class="col-12 col-lg-6 mb-3">
             <div class="card h-100">
                 <div class="card-header">
                     <h5><i class="fas fa-calendar-check me-2" style="color: #667eea;"></i>Follow-ups Dashboard</h5>
@@ -462,7 +461,7 @@
 
 <!-- Candidates Detail Modal -->
 <div class="modal fade" id="candidatesModal" tabindex="-1">
-    <div class="modal-dialog modal-lg">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title"><i class="fas fa-users me-2"></i>All Candidates</h5>
@@ -470,7 +469,7 @@
             </div>
             <div class="modal-body">
                 <div class="table-responsive">
-                    <table class="table">
+                    <table class="table table-stack">
                         <thead>
                             <tr>
                                 <th>Name</th>
@@ -482,14 +481,14 @@
                         <tbody>
                             {% for candidate in recent_candidates %}
                             <tr>
-                                <td>{{ candidate.full_name }}</td>
-                                <td>{{ candidate.email }}</td>
-                                <td>
+                                <td data-label="Name">{{ candidate.full_name }}</td>
+                                <td data-label="Email" class="text-break">{{ candidate.email }}</td>
+                                <td data-label="Passport Status">
                                     <span class="badge bg-{{ 'success' if candidate.passport_status == 'Having' else 'warning' }}">
                                         {{ candidate.passport_status }}
                                     </span>
                                 </td>
-                                <td>{{ candidate.created_at.strftime('%d/%m/%Y') if candidate.created_at else 'N/A' }}</td>
+                                <td data-label="Registered">{{ candidate.created_at.strftime('%d/%m/%Y') if candidate.created_at else 'N/A' }}</td>
                             </tr>
                             {% endfor %}
                         </tbody>
@@ -502,7 +501,7 @@
 
 <!-- Payments Detail Modal -->
 <div class="modal fade" id="paymentsModal" tabindex="-1">
-    <div class="modal-dialog modal-lg">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title"><i class="fas fa-money-bill-wave me-2"></i>Payment Details</h5>
@@ -510,7 +509,7 @@
             </div>
             <div class="modal-body">
                 <div class="row">
-                    <div class="col-md-6">
+                    <div class="col-12 col-md-6 mb-2">
                         <div class="card bg-light">
                             <div class="card-body">
                                 <h6>Total Collected</h6>
@@ -518,7 +517,7 @@
                             </div>
                         </div>
                     </div>
-                    <div class="col-md-6">
+                    <div class="col-12 col-md-6 mb-2">
                         <div class="card bg-light">
                             <div class="card-body">
                                 <h6>Total Pending</h6>
@@ -536,7 +535,7 @@
 
 <!-- Remaining Payments Modal -->
 <div class="modal fade" id="remainingModal" tabindex="-1">
-    <div class="modal-dialog modal-lg">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title"><i class="fas fa-clock me-2"></i>Remaining Payments</h5>
@@ -555,7 +554,7 @@
 
 <!-- Pending Documents Modal -->
 <div class="modal fade" id="documentsModal" tabindex="-1">
-    <div class="modal-dialog modal-lg">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title"><i class="fas fa-file-alt me-2"></i>Pending Documents</h5>

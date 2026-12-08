@@ -1,29 +1,72 @@
 import os
+import shutil
 from datetime import timedelta
+
+from dotenv import load_dotenv
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+load_dotenv(os.path.join(BASE_DIR, '.env'))
+
+
+def _bool(name, default=False):
+    value = os.environ.get(name)
+    if value is None:
+        return default
+    return value.strip().lower() in ('1', 'true', 'yes', 'on')
+
+
+def _default_tesseract():
+    found = shutil.which('tesseract')
+    if found:
+        return found
+    win_default = r'C:\Program Files\Tesseract-OCR\tesseract.exe'
+    return win_default if os.path.exists(win_default) else 'tesseract'
 
 
 class Config:
-    SECRET_KEY = os.environ.get('SECRET_KEY') or 'dev-secret-key-change-in-production'
+    # "production" turns on secure cookies and refuses to start without a real SECRET_KEY
+    APP_ENV = os.environ.get('APP_ENV', 'development').lower()
+    IS_PRODUCTION = APP_ENV == 'production'
 
-    # MongoDB configuration
+    SECRET_KEY = os.environ.get('SECRET_KEY')
+    if not SECRET_KEY:
+        if IS_PRODUCTION:
+            raise RuntimeError('SECRET_KEY environment variable must be set in production')
+        SECRET_KEY = 'dev-only-insecure-key'
+
+    # MongoDB configuration (use "mongomock://" for local testing without a MongoDB server)
     MONGO_URI = os.environ.get('MONGO_URI') or 'mongodb://localhost:27017/candidate_registration'
 
-    # File upload configuration
-    UPLOAD_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static/uploads')
-    MAX_CONTENT_LENGTH = 50 * 1024 * 1024  # 50MB max file size
+    # Private upload storage - NOT under /static, files are served only to logged-in users
+    UPLOAD_FOLDER = os.environ.get('UPLOAD_FOLDER') or os.path.join(BASE_DIR, 'data', 'uploads')
+    MAX_CONTENT_LENGTH = int(os.environ.get('MAX_UPLOAD_MB', '100')) * 1024 * 1024
 
-    # Allowed file extensions - Define these FIRST
-    ALLOWED_PHOTO_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'bmp'}
-    ALLOWED_VIDEO_EXTENSIONS = {'mp4', 'avi', 'mov', 'mkv', 'webm'}
-    ALLOWED_DOCUMENT_EXTENSIONS = {'pdf', 'doc', 'docx', 'txt', 'rtf'}
-
-    # Combined allowed extensions for all file types (defined AFTER the individual sets)
+    ALLOWED_PHOTO_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp'}
+    ALLOWED_VIDEO_EXTENSIONS = {'mp4', 'mov', 'webm', 'mkv', 'avi'}
+    ALLOWED_DOCUMENT_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp', 'pdf', 'doc', 'docx'}
     ALLOWED_EXTENSIONS = ALLOWED_PHOTO_EXTENSIONS | ALLOWED_VIDEO_EXTENSIONS | ALLOWED_DOCUMENT_EXTENSIONS
 
-    # Session configuration
-    PERMANENT_SESSION_LIFETIME = timedelta(days=1)
+    # Session / cookie security
+    PERMANENT_SESSION_LIFETIME = timedelta(hours=int(os.environ.get('SESSION_HOURS', '12')))
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = 'Lax'
+    SESSION_COOKIE_SECURE = _bool('SECURE_COOKIES', IS_PRODUCTION)
+    REMEMBER_COOKIE_HTTPONLY = True
+    REMEMBER_COOKIE_SAMESITE = 'Lax'
+    REMEMBER_COOKIE_SECURE = SESSION_COOKIE_SECURE
+    REMEMBER_COOKIE_DURATION = timedelta(days=7)
 
-    # Tesseract path (update this according to your system)
-    # Windows example: r'C:\Program Files\Tesseract-OCR\tesseract.exe'
-    # Linux/Mac: usually just 'tesseract'
-    TESSERACT_PATH = r'C:\Program Files\Tesseract-OCR\tesseract.exe'  # Change this
+    # CSRF
+    WTF_CSRF_TIME_LIMIT = None  # token valid for the whole session
+
+    # Rate limiting storage ("memory://" is fine for a single server process)
+    RATELIMIT_STORAGE_URI = os.environ.get('RATELIMIT_STORAGE_URI', 'memory://')
+
+    # Set to true when running behind a reverse proxy (Caddy/Nginx) so HTTPS is detected
+    TRUST_PROXY = _bool('TRUST_PROXY', IS_PRODUCTION)
+
+    # Background scheduler for follow-up reminders (run it in exactly one process)
+    RUN_SCHEDULER = _bool('RUN_SCHEDULER', True)
+
+    # Tesseract binary: env var, then PATH, then the Windows default location
+    TESSERACT_PATH = os.environ.get('TESSERACT_PATH') or _default_tesseract()

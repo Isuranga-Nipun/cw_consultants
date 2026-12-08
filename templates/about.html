@@ -20,30 +20,31 @@
                 <div class="card-body">
                     <div class="row">
                         <div class="col-md-3 text-center">
-                            <img src="{{ url_for('static', filename='images/logo.png') }}" 
-                                 alt="CW Consultants Logo" 
-                                 class="img-fluid mb-3" 
+                            <img src="{{ url_for('static', filename='images/logo.png') }}"
+                                 alt="CW Consultants Logo"
+                                 class="img-fluid mb-3 animate__animated animate__zoomIn"
                                  style="max-width: 200px;">
                             <h5 class="fw-bold">CW Consultants</h5>
-                            <p class="text-muted">Romania Visa Specialists</p>
+                            <p class="text-muted mb-2">European Employment Visa Specialists</p>
+                            <img src="{{ url_for('static', filename='images/eu-flag.svg') }}" alt="European Union Flag" class="eu-flag ms-0" style="max-width: 60px;">
                         </div>
                         <div class="col-md-9">
                             <h6 class="fw-bold">Who We Are</h6>
                             <p class="text-muted mb-4">
-                                CW Consultants is a premier visa consultancy firm specializing in Romanian immigration services. 
-                                With years of experience and a dedicated team of professionals, we have helped thousands of 
-                                clients achieve their dreams of working and living in Romania.
+                                CW Consultants is a premier visa consultancy firm specializing in European employment visa services.
+                                With a dedicated team of professionals, we have helped many clients achieve their dreams of
+                                working and living in Europe.
                             </p>
-                            
+
                             <h6 class="fw-bold">Our Mission</h6>
                             <p class="text-muted mb-4">
-                                To provide comprehensive, accurate, and personalized visa consultation services, ensuring a 
-                                smooth and hassle-free immigration process for our clients. We strive to maintain the highest 
+                                To provide comprehensive, accurate, and personalized visa consultation services, ensuring a
+                                smooth and hassle-free immigration process for our clients. We strive to maintain the highest
                                 standards of professionalism and integrity in all our dealings.
                             </p>
-                            
+
                             <div class="row mt-4">
-                                <div class="col-md-4">
+                                <div class="col-md-4 mb-2">
                                     <div class="card bg-light">
                                         <div class="card-body text-center">
                                             <i class="fas fa-check-circle fa-3x text-success mb-3"></i>
@@ -51,7 +52,7 @@
                                         </div>
                                     </div>
                                 </div>
-                                <div class="col-md-4">
+                                <div class="col-md-4 mb-2">
                                     <div class="card bg-light">
                                         <div class="card-body text-center">
                                             <i class="fas fa-users fa-3x text-primary mb-3"></i>
@@ -59,11 +60,11 @@
                                         </div>
                                     </div>
                                 </div>
-                                <div class="col-md-4">
+                                <div class="col-md-4 mb-2">
                                     <div class="card bg-light">
                                         <div class="card-body text-center">
                                             <i class="fas fa-clock fa-3x text-warning mb-3"></i>
-                                            <h6>10+ Years Experience</h6>
+                                            <h6>5+ Years Experience</h6>
                                         </div>
                                     </div>
                                 </div>
@@ -89,7 +90,7 @@
                                 <div class="card-body text-center">
                                     <i class="fas fa-passport fa-3x text-primary mb-3"></i>
                                     <h6>Work Visa Consultation</h6>
-                                    <p class="small text-muted">Comprehensive guidance for Romanian work permits</p>
+                                    <p class="small text-muted">Comprehensive guidance for European work permits</p>
                                 </div>
                             </div>
                         </div>
@@ -117,61 +118,111 @@
         </div>
     </div>
 
-    <!-- Contact Information -->
+    <!-- Contact Information + Business Details -->
     <div class="row">
         <div class="col-md-6 mb-3">
             <div class="card h-100">
                 <div class="card-header">
-                    <h5><i class="fas fa-map-marker-alt me-2"></i>Visit Us</h5>
+                    <h5><i class="fas fa-map-marker-alt me-2"></i>Contact Us</h5>
                 </div>
                 <div class="card-body">
                     <div class="d-flex align-items-center mb-3">
-                        <i class="fas fa-map-pin fa-2x text-primary me-3"></i>
+                        <i class="fas fa-user-tie fa-2x text-primary me-3"></i>
                         <div>
-                            <h6 class="mb-1">Head Office</h6>
-                            <p class="text-muted mb-0">123 Visa Consultants Avenue,<br>Colombo 07, Sri Lanka</p>
+                            <h6 class="mb-1">Contact Person</h6>
+                            <a class="contact-link" href="https://chamithweerasinghe55555-lab.github.io/Chamith-Weerasinghe/" target="_blank" rel="noopener">Chamith Weerasinghe</a>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center mb-3">
+                        <i class="fas fa-map-pin fa-2x text-danger me-3"></i>
+                        <div>
+                            <h6 class="mb-1">Address</h6>
+                            <p class="text-muted mb-0">Negombo, Sri Lanka</p>
+                            <a class="contact-link small" href="https://maps.google.com/maps?q=7.198517322540283%2C79.85429382324219&z=17&hl=en" target="_blank" rel="noopener"><i class="fas fa-location-arrow me-1"></i>View Location</a>
                         </div>
                     </div>
                     <div class="d-flex align-items-center mb-3">
                         <i class="fas fa-phone-alt fa-2x text-success me-3"></i>
                         <div>
                             <h6 class="mb-1">Phone</h6>
-                            <p class="text-muted mb-0">+94 11 234 5678</p>
+                            <p class="text-muted mb-0">
+                                Work: <a class="contact-link" href="tel:+94713270681">+94 713270681</a><br>
+                                Mobile: <a class="contact-link" href="tel:+94717270681">+94 717270681</a>
+                            </p>
                         </div>
                     </div>
-                    <div class="d-flex align-items-center">
+                    <div class="d-flex align-items-center mb-3">
                         <i class="fas fa-envelope fa-2x text-info me-3"></i>
                         <div>
                             <h6 class="mb-1">Email</h6>
-                            <p class="text-muted mb-0">info@cwconsultants.com</p>
+                            <a class="contact-link" href="mailto:chamithweerasinghe55555@gmail.com">chamithweerasinghe55555@gmail.com</a>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center">
+                        <i class="fas fa-globe fa-2x text-warning me-3"></i>
+                        <div>
+                            <h6 class="mb-1">Official Website</h6>
+                            <a class="contact-link" href="https://www.cwconsultants.com" target="_blank" rel="noopener">www.cwconsultants.com</a>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
+
         <div class="col-md-6 mb-3">
             <div class="card h-100">
                 <div class="card-header">
-                    <h5><i class="fas fa-clock me-2"></i>Working Hours</h5>
+                    <h5><i class="fas fa-landmark me-2"></i>Business Registration</h5>
                 </div>
                 <div class="card-body">
-                    <div class="d-flex justify-content-between mb-2">
-                        <span>Monday - Friday</span>
-                        <span class="fw-bold">9:00 AM - 6:00 PM</span>
+                    <div class="d-flex align-items-center mb-3">
+                        <i class="fas fa-file-contract fa-2x text-primary me-3"></i>
+                        <div>
+                            <h6 class="mb-1">Registered Title</h6>
+                            <p class="text-muted mb-0">Weerasinghe Consultants Pvt. Ltd.</p>
+                        </div>
                     </div>
-                    <div class="d-flex justify-content-between mb-2">
-                        <span>Saturday</span>
-                        <span class="fw-bold">9:00 AM - 1:00 PM</span>
-                    </div>
-                    <div class="d-flex justify-content-between mb-2">
-                        <span>Sunday</span>
-                        <span class="fw-bold text-danger">Closed</span>
+                    <div class="d-flex align-items-center mb-4">
+                        <i class="fas fa-hashtag fa-2x text-success me-3"></i>
+                        <div>
+                            <h6 class="mb-1">Registration No.</h6>
+                            <p class="text-muted mb-0">PV00366296</p>
+                        </div>
                     </div>
                     <hr>
-                    <p class="text-muted small mb-0">
-                        <i class="fas fa-info-circle me-1"></i>
-                        Emergency consultations available by appointment
+                    <h6 class="fw-bold mb-3"><i class="fas fa-clock me-2 text-warning"></i>Working Hours</h6>
+                    <div class="d-flex justify-content-between mb-2"><span>Monday - Friday</span><span class="fw-bold">9:00 AM - 6:00 PM</span></div>
+                    <div class="d-flex justify-content-between mb-2"><span>Saturday</span><span class="fw-bold">9:00 AM - 1:00 PM</span></div>
+                    <div class="d-flex justify-content-between mb-2"><span>Sunday</span><span class="fw-bold text-danger">Closed</span></div>
+                    <p class="text-muted small mb-0 mt-3">
+                        <i class="fas fa-info-circle me-1"></i>Emergency consultations available by appointment
                     </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Social / Connect -->
+    <div class="row mt-2 mb-3">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-share-alt me-2"></i>Connect With Us</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-6 col-md-4 col-lg-3"><a class="social-btn fb" href="https://www.facebook.com/share/18GecQPb3b/?mibextid=wwXIfr" target="_blank" rel="noopener"><i class="fab fa-facebook"></i><span>Facebook<br><small>CW Consultants</small></span></a></div>
+                        <div class="col-6 col-md-4 col-lg-3"><a class="social-btn ig" href="https://www.instagram.com/cw_ledgends?dmpr=MTdlcHdsOXBmM2NnYQ%3D%3D&utm_source=qr" target="_blank" rel="noopener"><i class="fab fa-instagram"></i><span>Instagram<br><small>CW Consultants</small></span></a></div>
+                        <div class="col-6 col-md-4 col-lg-3"><a class="social-btn th" href="https://www.threads.com/@cw_ledgends?invite=0" target="_blank" rel="noopener"><i class="fab fa-threads"></i><span>Threads<br><small>CW Consultants</small></span></a></div>
+                        <div class="col-6 col-md-4 col-lg-3"><a class="social-btn wa" href="https://wa.me/94713270681" target="_blank" rel="noopener"><i class="fab fa-whatsapp"></i><span>WhatsApp<br><small>Chamith_Raj</small></span></a></div>
+                        <div class="col-6 col-md-4 col-lg-3"><a class="social-btn li" href="https://www.linkedin.com/in/cw-consultants/" target="_blank" rel="noopener"><i class="fab fa-linkedin"></i><span>LinkedIn<br><small>CW Consultants</small></span></a></div>
+                        <div class="col-6 col-md-4 col-lg-3"><a class="social-btn tt" href="https://www.tiktok.com/@chamith.weerasing3?_r=1&_t=ZS-9C1cabZmtk5" target="_blank" rel="noopener"><i class="fab fa-tiktok"></i><span>TikTok<br><small>CW Consultants</small></span></a></div>
+                        <div class="col-6 col-md-4 col-lg-3"><a class="social-btn xx" href="https://x.com/CW_Raj" target="_blank" rel="noopener"><i class="fab fa-x-twitter"></i><span>X<br><small>CW Consultants</small></span></a></div>
+                        <div class="col-6 col-md-4 col-lg-3"><a class="social-btn yt" href="https://www.youtube.com/@CWConsultants" target="_blank" rel="noopener"><i class="fab fa-youtube"></i><span>YouTube<br><small>CW Consultants</small></span></a></div>
+                        <div class="col-6 col-md-4 col-lg-3"><a class="social-btn em" href="mailto:chamithweerasinghe55555@gmail.com"><i class="fas fa-envelope"></i><span>Email<br><small>Chamith Weerasinghe</small></span></a></div>
+                        <div class="col-6 col-md-4 col-lg-3"><a class="social-btn me" href="https://chamithweerasinghe55555-lab.github.io/Chamith-Weerasinghe/" target="_blank" rel="noopener"><i class="fas fa-user-circle"></i><span>Portfolio<br><small>Chamith Weerasinghe</small></span></a></div>
+                        <div class="col-6 col-md-4 col-lg-3"><a class="social-btn web" href="https://www.cwconsultants.com" target="_blank" rel="noopener"><i class="fas fa-globe"></i><span>Official Website<br><small>cwconsultants.com</small></span></a></div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -182,16 +233,22 @@
         <div class="col-md-12">
             <div class="card">
                 <div class="card-header">
-                    <h5><i class="fas fa-map me-2"></i>Our Location</h5>
+                    <h5><i class="fas fa-map me-2"></i>Our Location - Negombo, Sri Lanka</h5>
                 </div>
                 <div class="card-body p-0">
-                    <div style="height: 300px; border-radius: 0 0 20px 20px; overflow: hidden;">
-                        <iframe 
-                            src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d126743.5853220111!2d79.848573!3d6.927078!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3ae25b0b2b1b0b0b%3A0x2b2b2b2b2b2b2b2b!2sColombo%2C%20Sri%20Lanka!5e0!3m2!1sen!2s!4v1620000000000!5m2!1sen!2s" 
-                            style="width: 100%; height: 100%; border: 0;" 
-                            allowfullscreen="" 
-                            loading="lazy">
+                    <div style="height: 350px; border-radius: 0 0 20px 20px; overflow: hidden;">
+                        <iframe
+                            src="https://maps.google.com/maps?q=7.198517322540283%2C79.85429382324219&z=17&hl=en&output=embed"
+                            style="width: 100%; height: 100%; border: 0;"
+                            allowfullscreen=""
+                            loading="lazy"
+                            title="CW Consultants location">
                         </iframe>
+                    </div>
+                    <div class="p-3 text-center">
+                        <a class="btn btn-primary" href="https://maps.google.com/maps?q=7.198517322540283%2C79.85429382324219&z=17&hl=en" target="_blank" rel="noopener">
+                            <i class="fas fa-location-arrow me-2"></i>Open in Google Maps
+                        </a>
                     </div>
                 </div>
             </div>

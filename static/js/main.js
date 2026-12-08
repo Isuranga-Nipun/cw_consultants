@@ -1,5 +1,46 @@
 // Common JavaScript functions
 
+// ===== Security helpers =====
+// Escape text before inserting it into HTML (prevents XSS from OCR output or user data)
+function escapeHtml(value) {
+    return String(value == null ? '' : value)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+// Automatically attach the CSRF token to same-origin state-changing fetch() requests
+(function () {
+    const meta = document.querySelector('meta[name="csrf-token"]');
+    if (!meta || !window.fetch) return;
+    const token = meta.getAttribute('content');
+    const originalFetch = window.fetch.bind(window);
+    window.fetch = function (resource, init) {
+        init = init || {};
+        const method = (init.method || 'GET').toUpperCase();
+        const url = typeof resource === 'string' ? resource : (resource && resource.url) || '';
+        const sameOrigin = url.startsWith('/') || url.startsWith(window.location.origin);
+        if (sameOrigin && !['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+            const headers = new Headers(init.headers || {});
+            headers.set('X-CSRFToken', token);
+            init.headers = headers;
+            init.credentials = init.credentials || 'same-origin';
+        }
+        return originalFetch(resource, init);
+    };
+})();
+
+// ===== Mobile navigation toggle =====
+document.addEventListener('DOMContentLoaded', function () {
+    const toggler = document.getElementById('navToggler');
+    const collapse = document.getElementById('navCollapse');
+    if (!toggler || !collapse) return;
+    toggler.addEventListener('click', function () {
+        const open = collapse.classList.toggle('open');
+        toggler.setAttribute('aria-expanded', open ? 'true' : 'false');
+        toggler.innerHTML = open ? '<i class="fas fa-times"></i>' : '<i class="fas fa-bars"></i>';
+    });
+});
+
 // Format currency
 function formatCurrency(amount) {
     return 'LKR ' + amount.toFixed(2).replace(/\d(?=(\d{3})+\.)/g, '$&,');
@@ -54,7 +95,7 @@ function showToast(message, type = 'info') {
     toast.innerHTML = `
         <div class="d-flex">
             <div class="toast-body">
-                ${message}
+                ${escapeHtml(message)}
             </div>
             <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
         </div>
@@ -91,3 +132,45 @@ style.textContent = `
     }
 `;
 document.head.appendChild(style);
+
+// ===== Animated appearance =====
+document.addEventListener('DOMContentLoaded', function () {
+    // Scroll-reveal for cards, tables and alerts
+    const targets = document.querySelectorAll('.main-content .card:not(.modal .card), .main-content .table-responsive, .footer');
+    if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    const el = entry.target;
+                    el.style.transitionDelay = (el.dataset.delay || 0) + 'ms';
+                    el.classList.add('visible');
+                    io.unobserve(el);
+                    // release the transform afterwards so hover effects still work
+                    setTimeout(() => { el.classList.remove('reveal', 'visible'); el.style.transitionDelay = ''; }, 1000);
+                }
+            });
+        }, { threshold: 0.08 });
+        targets.forEach((el, i) => {
+            el.classList.add('reveal');
+            el.dataset.delay = (i % 4) * 90;   // staggered entrance
+            io.observe(el);
+        });
+    }
+
+    // Count-up animation for plain-number stat cards
+    document.querySelectorAll('.stat-card h3').forEach(h => {
+        const text = h.textContent.trim();
+        if (!/^\d+$/.test(text)) return;
+        const end = parseInt(text, 10), dur = 1200, start = performance.now();
+        (function tick(now) {
+            const p = Math.min((now - start) / dur, 1);
+            h.textContent = Math.round(end * (1 - Math.pow(1 - p, 3)));
+            if (p < 1) requestAnimationFrame(tick);
+        })(start);
+    });
+
+    // Smooth fade-in for table rows
+    document.querySelectorAll('.table tbody tr').forEach((tr, i) => {
+        tr.style.animation = `navItemIn .5s ease ${Math.min(i, 15) * 0.05}s both`;
+    });
+});

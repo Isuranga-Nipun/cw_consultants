@@ -1,35 +1,184 @@
-from flask import Flask, render_template, request, redirect, url_for, flash, jsonify
-from flask_pymongo import PyMongo
+from flask import (Flask, render_template, request, redirect, url_for, flash, jsonify,
+                   abort, send_from_directory)
+from flask_login import current_user
+from flask_wtf.csrf import CSRFError
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 from bson.objectid import ObjectId
+from bson.errors import InvalidId
 from apscheduler.schedulers.background import BackgroundScheduler
+from werkzeug.middleware.proxy_fix import ProxyFix
+from pymongo import MongoClient
+import logging
+import math
 import os
 import re
-import calendar
-from werkzeug.utils import secure_filename
-
-from config import Config
-from models import Candidate, FollowUp, Notification
+import tempfile
+import uuid
+from config import Config, BASE_DIR
 from forms import CandidateForm
+from extensions import csrf, limiter
+from auth import auth_bp, login_manager
 from utils import HybridOCR, save_uploaded_file, allowed_file
+
+logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(name)s: %(message)s')
+log = logging.getLogger('cw')
 
 app = Flask(__name__)
 app.config.from_object(Config)
+if Config.TRUST_PROXY:
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
-# Initialize MongoDB
-mongo = PyMongo(app)
+
+# ==================== Database ====================
+
+def _connect_db(uri):
+    if uri.startswith('mongomock://'):
+        # Local testing only: in-memory MongoDB replacement (pip install mongomock)
+        import mongomock
+        log.warning('Using in-memory mongomock database - data is NOT persisted')
+        return mongomock.MongoClient().get_database('candidate_registration')
+    client = MongoClient(uri, serverSelectionTimeoutMS=10000, tz_aware=False)
+    return client.get_default_database(default='candidate_registration')
+
+
+mongo = SimpleNamespace(db=_connect_db(Config.MONGO_URI))
+app.extensions['mongo_db'] = mongo.db
+
+try:
+    mongo.db.users.create_index('username_lower', unique=True)
+    mongo.db.follow_ups.create_index([('candidate_id', 1), ('follow_up_date', -1)])
+    mongo.db.notifications.create_index([('is_read', 1), ('created_at', -1)])
+except Exception as e:  # don't crash on startup if the DB is briefly unavailable
+    log.error('Could not create indexes: %s', e)
+
+
+# ==================== Security extensions ====================
+
+csrf.init_app(app)
+limiter.init_app(app)
+login_manager.init_app(app)
+app.register_blueprint(auth_bp)
+
+# Endpoints reachable without logging in
+PUBLIC_ENDPOINTS = {'auth.login', 'static', 'healthz'}
+
+
+@app.before_request
+def require_login():
+    # Uploaded files must never be served from /static (legacy location)
+    if request.path.startswith('/static/uploads/'):
+        abort(404)
+    if request.endpoint in PUBLIC_ENDPOINTS or request.endpoint is None:
+        return None
+    if not current_user.is_authenticated:
+        if request.path.startswith('/api/') or request.is_json:
+            return jsonify({'success': False, 'error': 'Authentication required'}), 401
+        return login_manager.unauthorized()
+    return None
+
+
+CSP = "; ".join([
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://code.jquery.com https://cdnjs.cloudflare.com",
+    "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.googleapis.com",
+    "font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net",
+    "img-src 'self' data: blob: https://www.gov.ro",
+    "media-src 'self' blob:",
+    "connect-src 'self' https://cdn.jsdelivr.net",
+    "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://maps.google.com https://www.google.com",
+    "frame-ancestors 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+])
+
+
+@app.after_request
+def set_security_headers(response):
+    response.headers.setdefault('Content-Security-Policy', CSP)
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    response.headers['X-Frame-Options'] = 'SAMEORIGIN'
+    response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
+    response.headers['Permissions-Policy'] = 'camera=(self), microphone=(self), geolocation=()'
+    response.headers['Cross-Origin-Opener-Policy'] = 'same-origin'
+    if request.is_secure:
+        response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
+    # Pages contain personal data: don't let browsers/proxies cache them
+    if request.endpoint != 'static':
+        response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
+# ==================== Error handlers ====================
+
+@app.errorhandler(CSRFError)
+def handle_csrf_error(e):
+    if request.is_json or request.path.startswith('/api/') or request.headers.get('X-CSRFToken'):
+        return jsonify({'success': False, 'error': 'Session expired, please reload the page'}), 400
+    flash('Your session expired or the form was invalid. Please try again.', 'warning')
+    return redirect(request.referrer if request.referrer and request.referrer.startswith(request.host_url)
+                    else url_for('index'))
+
+
+@app.errorhandler(413)
+def handle_too_large(e):
+    limit_mb = app.config['MAX_CONTENT_LENGTH'] // (1024 * 1024)
+    if request.path.startswith('/api/'):
+        return jsonify({'success': False, 'error': f'File too large (max {limit_mb} MB)'}), 413
+    flash(f'Upload too large. Total upload size must be under {limit_mb} MB.', 'danger')
+    return redirect(request.url)
+
+
+@app.errorhandler(403)
+@app.errorhandler(404)
+@app.errorhandler(500)
+def handle_error(e):
+    code = getattr(e, 'code', 500)
+    if request.path.startswith('/api/') or request.is_json:
+        return jsonify({'success': False, 'error': 'Request failed'}), code
+    return render_template('error.html', code=code), code
+
+
+# ==================== Helpers ====================
+
+def parse_oid(value):
+    """Convert a URL id to ObjectId or return 404."""
+    try:
+        return ObjectId(value)
+    except (InvalidId, TypeError):
+        abort(404)
+
+
+def clean_text(value, max_len=500):
+    return (value or '').strip()[:max_len]
+
+
+@app.template_filter('media_url')
+def media_url(path):
+    """URL for a stored upload. Accepts new ("photos/x.jpg") and legacy ("uploads/photos/x.jpg") paths."""
+    if not path:
+        return ''
+    if path.startswith('uploads/'):
+        path = path[len('uploads/'):]
+    return url_for('media', filename=path)
+
+
+def stored_file_path(path):
+    if path.startswith('uploads/'):
+        path = path[len('uploads/'):]
+    return os.path.join(Config.UPLOAD_FOLDER, path)
+
 
 # Initialize Hybrid OCR (CNN + Tesseract)
-ocr_engine = HybridOCR(cnn_model_path='models/final_Attention_CNN_V4.h5')
+ocr_engine = HybridOCR(cnn_model_path=os.path.join(BASE_DIR, 'models', 'final_Attention_CNN_V4.h5'))
 
-# Initialize scheduler for notifications
+# Initialize scheduler for notifications (only in one process, see RUN_SCHEDULER)
 scheduler = BackgroundScheduler()
-scheduler.start()
 
 # Ensure upload folders exist
-os.makedirs(os.path.join(Config.UPLOAD_FOLDER, 'photos'), exist_ok=True)
-os.makedirs(os.path.join(Config.UPLOAD_FOLDER, 'videos'), exist_ok=True)
-os.makedirs(os.path.join(Config.UPLOAD_FOLDER, 'documents'), exist_ok=True)
+for _sub in ('photos', 'videos', 'documents', 'temp'):
+    os.makedirs(os.path.join(Config.UPLOAD_FOLDER, _sub), exist_ok=True)
 
 
 # ==================== Context Processor ====================
@@ -37,8 +186,33 @@ os.makedirs(os.path.join(Config.UPLOAD_FOLDER, 'documents'), exist_ok=True)
 @app.context_processor
 def utility_processor():
     """Make notifications available to all templates"""
-    notifications = list(mongo.db.notifications.find({'is_read': False}).sort('created_at', -1).limit(10))
+    notifications = []
+    if current_user.is_authenticated:
+        notifications = list(mongo.db.notifications.find({'is_read': False}).sort('created_at', -1).limit(10))
     return dict(notifications=notifications, now=datetime.now())
+
+
+# ==================== Private media ====================
+
+@app.route('/media/<path:filename>')
+def media(filename):
+    """Serve uploaded files to logged-in users only."""
+    if filename.split('/', 1)[0] not in ('photos', 'videos', 'documents'):
+        abort(404)
+    as_attachment = filename.rsplit('.', 1)[-1].lower() in ('doc', 'docx')
+    response = send_from_directory(Config.UPLOAD_FOLDER, filename, as_attachment=as_attachment,
+                                   conditional=True, max_age=0)
+    response.headers['Cache-Control'] = 'private, no-store'
+    return response
+
+
+@app.route('/healthz')
+def healthz():
+    try:
+        mongo.db.command('ping')
+        return jsonify({'status': 'ok'})
+    except Exception:
+        return jsonify({'status': 'db_unavailable'}), 503
 
 
 # ==================== Routes ====================
@@ -179,18 +353,19 @@ def index():
 @app.route('/update_followup_date/<followup_id>', methods=['POST'])
 def update_followup_date(followup_id):
     """Update follow-up date"""
+    oid = parse_oid(followup_id)
+    data = request.get_json(silent=True) or {}
     try:
-        new_date = request.json.get('follow_up_date')
-        if new_date:
-            follow_up_date = datetime.strptime(new_date, '%Y-%m-%dT%H:%M')
-            mongo.db.follow_ups.update_one(
-                {'_id': ObjectId(followup_id)},
-                {'$set': {'follow_up_date': follow_up_date, 'status': 'Pending'}}
-            )
-            return jsonify({'success': True})
-    except Exception as e:
-        print(f"Error updating follow-up date: {e}")
-    return jsonify({'success': False}), 500
+        follow_up_date = datetime.strptime(str(data.get('follow_up_date', '')), '%Y-%m-%dT%H:%M')
+    except ValueError:
+        return jsonify({'success': False, 'error': 'Invalid date'}), 400
+    result = mongo.db.follow_ups.update_one(
+        {'_id': oid},
+        {'$set': {'follow_up_date': follow_up_date, 'status': 'Pending'}}
+    )
+    if result.matched_count == 0:
+        return jsonify({'success': False, 'error': 'Not found'}), 404
+    return jsonify({'success': True})
 
 
 @app.route('/about')
@@ -207,103 +382,86 @@ def section1():
     form = CandidateForm()
 
     if request.method == 'POST':
-        print(f"Form data: {request.form}")
-        print(f"Files: {request.files}")
+        if not form.validate_on_submit():
+            for field, errors in form.errors.items():
+                label = getattr(form, field).label.text if hasattr(form, field) else field
+                for err in errors:
+                    flash(f'{label}: {err}', 'danger')
 
         if form.validate_on_submit():
             try:
+                rejected = []
+
                 # Process uploaded files
                 photos = []
-                if request.files.getlist('photos'):
-                    for photo in request.files.getlist('photos')[:4]:
-                        if photo and allowed_file(photo.filename, Config.ALLOWED_PHOTO_EXTENSIONS):
-                            filepath = save_uploaded_file(photo, 'photos')
-                            if filepath:
-                                photos.append(filepath)
+                for photo in request.files.getlist('photos')[:4]:
+                    if photo and photo.filename:
+                        filepath = save_uploaded_file(photo, 'photos', Config.ALLOWED_PHOTO_EXTENSIONS)
+                        photos.append(filepath) if filepath else rejected.append(photo.filename)
 
                 # Process uploaded files - Videos section
                 videos = []
-                if request.files.getlist('videos'):
-                    for video in request.files.getlist('videos')[:3]:  # Max 3 videos
-                        if video and allowed_file(video.filename, Config.ALLOWED_VIDEO_EXTENSIONS):
-                            filepath = save_uploaded_file(video, 'videos')
-                            if filepath:
-                                videos.append(filepath)
-                                print(f"✅ Video saved: {filepath}")  # Add this debug line
-                    print(f"📹 Total videos uploaded: {len(videos)}")  # Add this debug line
+                for video in request.files.getlist('videos')[:3]:  # Max 3 videos
+                    if video and video.filename:
+                        filepath = save_uploaded_file(video, 'videos', Config.ALLOWED_VIDEO_EXTENSIONS)
+                        videos.append(filepath) if filepath else rejected.append(video.filename)
 
                 # Process passport photo with CNN OCR
                 passport_photo = None
                 passport_info = {}
-                if request.files.get('passport_photo'):
-                    passport_file = request.files['passport_photo']
-                    if passport_file and allowed_file(passport_file.filename, Config.ALLOWED_PHOTO_EXTENSIONS):
-                        passport_photo = save_uploaded_file(passport_file, 'documents')
-
-                        # Extract text using Hybrid OCR
-                        if passport_photo:
-                            full_path = os.path.join(app.root_path, 'static', passport_photo)
-                            passport_info = ocr_engine.extract_text_from_passport(full_path)
-                            print(f"📸 OCR extracted: {passport_info}")
+                passport_file = request.files.get('passport_photo')
+                if passport_file and passport_file.filename:
+                    passport_photo = save_uploaded_file(passport_file, 'documents', Config.ALLOWED_PHOTO_EXTENSIONS)
+                    if passport_photo:
+                        passport_info = ocr_engine.extract_text_from_passport(stored_file_path(passport_photo)) or {}
+                    else:
+                        rejected.append(passport_file.filename)
 
                 # Process NIC photo
                 nic_photo = None
                 nic_info = {}
-                if request.files.get('nic_photo'):
-                    nic_file = request.files['nic_photo']
-                    if nic_file and allowed_file(nic_file.filename, Config.ALLOWED_PHOTO_EXTENSIONS):
-                        nic_photo = save_uploaded_file(nic_file, 'documents')
+                nic_file = request.files.get('nic_photo')
+                if nic_file and nic_file.filename:
+                    nic_photo = save_uploaded_file(nic_file, 'documents', Config.ALLOWED_PHOTO_EXTENSIONS)
+                    if not nic_photo:
+                        rejected.append(nic_file.filename)
 
-                        # Extract NIC info
-                        if nic_photo:
-                            full_path = os.path.join(app.root_path, 'static', nic_photo)
-                            nic_result = ocr_engine.extract_from_document(full_path, 'nic')
-                            if nic_result.get('success'):
-                                nic_info = {'nic_no': nic_result.get('raw_prediction', '')}
-                            else:
-                                # Fallback to Tesseract
-                                text = ocr_engine.tesseract.extract_text_from_image(full_path)
-                                nic_match = re.search(r'\d{9}[V|v]|\d{12}', text)
-                                nic_info = {'nic_no': nic_match.group() if nic_match else ''}
+                    # Extract NIC info
+                    if nic_photo:
+                        full_path = stored_file_path(nic_photo)
+                        nic_result = ocr_engine.extract_from_document(full_path, 'nic') or {}
+                        if nic_result.get('success') and nic_result.get('raw_prediction'):
+                            nic_info = {'nic_no': nic_result.get('raw_prediction', '')}
+                        else:
+                            # Fallback to Tesseract
+                            text = ocr_engine.tesseract.extract_text_from_image(full_path) or ''
+                            nic_match = re.search(r'\d{9}[VvXx]|\d{12}', text)
+                            nic_info = {'nic_no': nic_match.group() if nic_match else ''}
 
                 # Handle document file uploads (Police Report, GS Report, Birth Certificate)
-                # Define allowed extensions for documents
-                allowed_doc_extensions = {'jpg', 'jpeg', 'png', 'gif', 'bmp', 'pdf', 'doc', 'docx'}
+                def save_doc(field):
+                    f = request.files.get(field)
+                    if f and f.filename:
+                        saved = save_uploaded_file(f, 'documents', Config.ALLOWED_DOCUMENT_EXTENSIONS)
+                        if not saved:
+                            rejected.append(f.filename)
+                        return saved
+                    return None
 
-                police_report_file = None
-                if request.files.get('police_report_file'):
-                    file = request.files['police_report_file']
-                    if file and file.filename:
-                        if allowed_file(file.filename, allowed_doc_extensions):
-                            police_report_file = save_uploaded_file(file, 'documents')
-                            print(f"Police Report file saved: {police_report_file}")
-
-                gs_report_file = None
-                if request.files.get('gs_report_file'):
-                    file = request.files['gs_report_file']
-                    if file and file.filename:
-                        if allowed_file(file.filename, allowed_doc_extensions):
-                            gs_report_file = save_uploaded_file(file, 'documents')
-                            print(f"GS Report file saved: {gs_report_file}")
-
-                birth_certificate_file = None
-                if request.files.get('birth_certificate_file'):
-                    file = request.files['birth_certificate_file']
-                    if file and file.filename:
-                        if allowed_file(file.filename, allowed_doc_extensions):
-                            birth_certificate_file = save_uploaded_file(file, 'documents')
-                            print(f"Birth Certificate file saved: {birth_certificate_file}")
+                police_report_file = save_doc('police_report_file')
+                gs_report_file = save_doc('gs_report_file')
+                birth_certificate_file = save_doc('birth_certificate_file')
 
                 # Combine extracted information
                 full_name = form.full_name.data
                 if not full_name and passport_info.get('full_name'):
                     full_name = passport_info['full_name']
 
-                surname = request.form.get('surname', '')
+                surname = clean_text(request.form.get('surname'), 100)
                 if not surname and passport_info.get('surname'):
                     surname = passport_info['surname']
 
-                other_names = request.form.get('other_names', '')
+                other_names = clean_text(request.form.get('other_names'), 200)
                 if not other_names and passport_info.get('other_names'):
                     other_names = passport_info['other_names']
                 elif not other_names and passport_info.get('given_name'):
@@ -333,14 +491,17 @@ def section1():
                         nic_format = 'New Format'
 
                 # Prepare documents dictionary with file paths
+                def doc_status(field):
+                    return 'Having' if request.form.get(field) == 'Having' else 'Pending'
+
                 documents = {
-                    'police_report': request.form.get('police_report', 'Pending'),
+                    'police_report': doc_status('police_report'),
                     'police_report_file': police_report_file,
-                    'gs_report': request.form.get('gs_report', 'Pending'),
+                    'gs_report': doc_status('gs_report'),
                     'gs_report_file': gs_report_file,
-                    'birth_certificate': request.form.get('birth_certificate', 'Pending'),
+                    'birth_certificate': doc_status('birth_certificate'),
                     'birth_certificate_file': birth_certificate_file,
-                    'other': request.form.get('other_doc', '')
+                    'other': clean_text(request.form.get('other_doc'), 200)
                 }
 
                 # Determine pending documents
@@ -372,6 +533,7 @@ def section1():
                     'passport_status': form.passport_status.data,
                     'passport_no': passport_no,
                     'job_title': form.job_title.data,
+                    'applying_country': clean_text(request.form.get('applying_country'), 60),
                     'visa_refusals': form.visa_refusals.data == 'Yes',
                     'visa_refusal_details': form.visa_refusal_details.data if form.visa_refusals.data == 'Yes' else '',
                     'photos': photos,
@@ -386,7 +548,8 @@ def section1():
                     'pending_payment': float(form.total_payment.data) if form.total_payment.data else 0,
                     'follow_ups': [],
                     'created_at': datetime.now(),
-                    'updated_at': datetime.now()
+                    'updated_at': datetime.now(),
+                    'registered_by': current_user.username
                 }
 
                 # Insert into database
@@ -402,14 +565,15 @@ def section1():
                 }
                 mongo.db.notifications.insert_one(notification)
 
+                if rejected:
+                    flash(f'{len(rejected)} file(s) were skipped because their type or content was not allowed.',
+                          'warning')
                 flash('Candidate registered successfully!', 'success')
                 return redirect(url_for('section1'))
 
-            except Exception as e:
-                flash(f'Error registering candidate: {str(e)}', 'danger')
-                print(f"Registration error: {str(e)}")
-                import traceback
-                traceback.print_exc()
+            except Exception:
+                log.exception('Registration error')
+                flash('Could not register the candidate due to a server error. Please try again.', 'danger')
 
     return render_template('section1.html', form=form)
 
@@ -500,8 +664,6 @@ def section2():
         'monthly_registrations': monthly_stats
     }
 
-    print(f"📊 Stats calculated: {stats}")  # Debug print
-
     return render_template('section2.html', candidates=candidates, follow_ups=follow_ups, stats=stats)
 
 
@@ -537,14 +699,21 @@ def section3():
         'status': 'Pending'
     }))
 
-    for fu in today_followups:
+    # Missed follow-ups (in the past and still pending)
+    missed_followups = list(mongo.db.follow_ups.find({
+        'follow_up_date': {'$lt': datetime.combine(today, datetime.min.time())},
+        'status': 'Pending'
+    }).sort('follow_up_date', -1).limit(50))
+
+    for fu in today_followups + missed_followups:
         candidate = mongo.db.candidates.find_one({'_id': fu['candidate_id']})
         fu['candidate_name'] = candidate['full_name'] if candidate else 'Unknown'
 
     return render_template('section3.html',
                            upcoming_followups=upcoming_followups,
                            notifications=notifications,
-                           today_followups=today_followups)
+                           today_followups=today_followups,
+                           missed_followups=missed_followups)
 
 
 # ==================== Candidate Details ====================
@@ -552,40 +721,27 @@ def section3():
 @app.route('/candidate/<candidate_id>')
 def candidate_detail(candidate_id):
     """View candidate details"""
-    try:
-        candidate = mongo.db.candidates.find_one({'_id': ObjectId(candidate_id)})
-        if candidate:
-            # Get follow-ups for this candidate
-            candidate['follow_ups'] = list(mongo.db.follow_ups.find({
-                'candidate_id': ObjectId(candidate_id)
-            }).sort('follow_up_date', -1))
-
-            # Ensure all required fields exist
-            if 'payments' not in candidate:
-                candidate['payments'] = []
-            if 'follow_ups' not in candidate:
-                candidate['follow_ups'] = []
-            if 'documents' not in candidate:
-                candidate['documents'] = {
-                    'police_report': 'Pending',
-                    'police_report_file': None,
-                    'gs_report': 'Pending',
-                    'gs_report_file': None,
-                    'birth_certificate': 'Pending',
-                    'birth_certificate_file': None,
-                    'other': ''
-                }
-
-            return render_template('candidate_detail.html', candidate=candidate)
-        else:
-            flash('Candidate not found!', 'danger')
-            return redirect(url_for('section2'))
-    except Exception as e:
-        flash(f'Error loading candidate: {str(e)}', 'danger')
-        print(f"Error in candidate_detail: {e}")
-        import traceback
-        traceback.print_exc()
+    oid = parse_oid(candidate_id)
+    candidate = mongo.db.candidates.find_one({'_id': oid})
+    if not candidate:
+        flash('Candidate not found!', 'danger')
         return redirect(url_for('section2'))
+
+    # Get follow-ups for this candidate
+    candidate['follow_ups'] = list(mongo.db.follow_ups.find({'candidate_id': oid}).sort('follow_up_date', -1))
+    candidate.setdefault('payments', [])
+    candidate.setdefault('photos', [])
+    candidate.setdefault('videos', [])
+    candidate.setdefault('documents', {
+        'police_report': 'Pending',
+        'police_report_file': None,
+        'gs_report': 'Pending',
+        'gs_report_file': None,
+        'birth_certificate': 'Pending',
+        'birth_certificate_file': None,
+        'other': ''
+    })
+    return render_template('candidate_detail.html', candidate=candidate)
 
 
 # ==================== Payment Routes ====================
@@ -593,311 +749,179 @@ def candidate_detail(candidate_id):
 @app.route('/add_payment/<candidate_id>', methods=['POST'])
 def add_payment(candidate_id):
     """Add payment installment for candidate"""
+    oid = parse_oid(candidate_id)
+    payment_type = clean_text(request.form.get('payment_type'), 100)
     try:
-        payment_type = request.form.get('payment_type')
         amount = float(request.form.get('amount', 0))
+    except (TypeError, ValueError):
+        amount = 0
+    if not payment_type or not math.isfinite(amount) or amount <= 0 or amount > 1e9:
+        flash('Please enter a payment type and a valid amount greater than zero.', 'danger')
+        return redirect(url_for('candidate_detail', candidate_id=candidate_id))
 
-        candidate = mongo.db.candidates.find_one({'_id': ObjectId(candidate_id)})
-        if candidate:
-            payment = {
-                'type': payment_type,
-                'amount': amount,
-                'date': datetime.now(),
-                'description': request.form.get('description', '')
-            }
+    candidate = mongo.db.candidates.find_one({'_id': oid})
+    if not candidate:
+        flash('Candidate not found!', 'danger')
+        return redirect(url_for('section2'))
 
-            mongo.db.candidates.update_one(
-                {'_id': ObjectId(candidate_id)},
-                {
-                    '$push': {'payments': payment},
-                    '$inc': {'remaining_payment': -amount, 'pending_payment': -amount}
-                }
-            )
-
-            # Create notification for payment
-            notification = {
-                'candidate_id': ObjectId(candidate_id),
-                'message': f"Payment of LKR {amount:,.0f} added for {candidate['full_name']}",
-                'notification_type': 'payment_added',
-                'is_read': False,
-                'created_at': datetime.now()
-            }
-            mongo.db.notifications.insert_one(notification)
-
-            flash('Payment added successfully!', 'success')
-        else:
-            flash('Candidate not found!', 'danger')
-    except Exception as e:
-        flash(f'Error adding payment: {str(e)}', 'danger')
-        print(f"Payment error: {e}")
-        import traceback
-        traceback.print_exc()
-
+    payment = {
+        'type': payment_type,
+        'amount': amount,
+        'date': datetime.now(),
+        'description': clean_text(request.form.get('description'), 300),
+        'recorded_by': current_user.username,
+    }
+    mongo.db.candidates.update_one(
+        {'_id': oid},
+        {
+            '$push': {'payments': payment},
+            '$inc': {'remaining_payment': -amount, 'pending_payment': -amount},
+            '$set': {'updated_at': datetime.now()},
+        }
+    )
+    mongo.db.notifications.insert_one({
+        'candidate_id': oid,
+        'message': f"Payment of LKR {amount:,.0f} added for {candidate['full_name']}",
+        'notification_type': 'payment_added',
+        'is_read': False,
+        'created_at': datetime.now()
+    })
+    flash('Payment added successfully!', 'success')
     return redirect(url_for('candidate_detail', candidate_id=candidate_id))
 
 
 # ==================== Follow-up Routes ====================
 
+FOLLOW_UP_TYPES = {'Call', 'Email', 'Meeting', 'Document Check'}
+FOLLOW_UP_STATUSES = {'Pending', 'Completed', 'Cancelled'}
+
+
 @app.route('/add_followup/<candidate_id>', methods=['POST'])
 def add_followup(candidate_id):
     """Add follow-up for candidate"""
+    oid = parse_oid(candidate_id)
     try:
-        follow_up_date = request.form.get('follow_up_date')
-        if not follow_up_date:
-            flash('Follow-up date is required!', 'danger')
-            return redirect(url_for('candidate_detail', candidate_id=candidate_id))
+        follow_up_date = datetime.strptime(request.form.get('follow_up_date', ''), '%Y-%m-%dT%H:%M')
+    except ValueError:
+        flash('A valid follow-up date is required!', 'danger')
+        return redirect(url_for('candidate_detail', candidate_id=candidate_id))
 
-        # Parse the datetime
-        follow_up_date = datetime.strptime(follow_up_date, '%Y-%m-%dT%H:%M')
-        follow_up_type = request.form.get('follow_up_type')
-        notes = request.form.get('notes')
+    follow_up_type = request.form.get('follow_up_type')
+    if follow_up_type not in FOLLOW_UP_TYPES:
+        flash('Follow-up type is required!', 'danger')
+        return redirect(url_for('candidate_detail', candidate_id=candidate_id))
 
-        if not follow_up_type:
-            flash('Follow-up type is required!', 'danger')
-            return redirect(url_for('candidate_detail', candidate_id=candidate_id))
+    candidate = mongo.db.candidates.find_one({'_id': oid})
+    if not candidate:
+        flash('Candidate not found!', 'danger')
+        return redirect(url_for('section2'))
 
-        follow_up = {
-            'candidate_id': ObjectId(candidate_id),
-            'follow_up_date': follow_up_date,
-            'follow_up_type': follow_up_type,
-            'notes': notes,
-            'status': 'Pending',
-            'created_at': datetime.now()
-        }
-
-        result = mongo.db.follow_ups.insert_one(follow_up)
-
-        candidate = mongo.db.candidates.find_one({'_id': ObjectId(candidate_id)})
-        if candidate:
-            notification = {
-                'candidate_id': ObjectId(candidate_id),
-                'message': f"Follow-up scheduled for {candidate['full_name']} on {follow_up_date.strftime('%d/%m/%Y %H:%M')}",
-                'notification_type': 'follow_up',
-                'is_read': False,
-                'created_at': datetime.now()
-            }
-            mongo.db.notifications.insert_one(notification)
-
-        flash('Follow-up added successfully!', 'success')
-    except Exception as e:
-        flash(f'Error adding follow-up: {str(e)}', 'danger')
-        print(f"Follow-up error: {e}")
-        import traceback
-        traceback.print_exc()
-
+    mongo.db.follow_ups.insert_one({
+        'candidate_id': oid,
+        'follow_up_date': follow_up_date,
+        'follow_up_type': follow_up_type,
+        'notes': clean_text(request.form.get('notes'), 1000),
+        'status': 'Pending',
+        'created_at': datetime.now(),
+        'created_by': current_user.username,
+    })
+    mongo.db.notifications.insert_one({
+        'candidate_id': oid,
+        'message': f"Follow-up scheduled for {candidate['full_name']} on {follow_up_date.strftime('%d/%m/%Y %H:%M')}",
+        'notification_type': 'follow_up',
+        'is_read': False,
+        'created_at': datetime.now()
+    })
+    flash('Follow-up added successfully!', 'success')
     return redirect(url_for('candidate_detail', candidate_id=candidate_id))
 
 
 # ==================== Notification Routes ====================
 
-@app.route('/mark_notification_read/<notification_id>')
+@app.route('/mark_notification_read/<notification_id>', methods=['POST'])
 def mark_notification_read(notification_id):
     """Mark notification as read"""
-    mongo.db.notifications.update_one(
-        {'_id': ObjectId(notification_id)},
-        {'$set': {'is_read': True}}
-    )
+    mongo.db.notifications.update_one({'_id': parse_oid(notification_id)}, {'$set': {'is_read': True}})
     return jsonify({'success': True})
 
 
 @app.route('/update_followup_status/<followup_id>', methods=['POST'])
 def update_followup_status(followup_id):
     """Update follow-up status"""
-    status = request.json.get('status')
-    mongo.db.follow_ups.update_one(
-        {'_id': ObjectId(followup_id)},
-        {'$set': {'status': status}}
-    )
+    oid = parse_oid(followup_id)
+    status = (request.get_json(silent=True) or {}).get('status')
+    if status not in FOLLOW_UP_STATUSES:
+        return jsonify({'success': False, 'error': 'Invalid status'}), 400
+    mongo.db.follow_ups.update_one({'_id': oid}, {'$set': {'status': status}})
     return jsonify({'success': True})
 
 
-# ==================== API Endpoint for OCR Testing ====================
+# ==================== API Endpoint for OCR ====================
 
 @app.route('/api/ocr-test', methods=['POST'])
+@limiter.limit('30 per minute')
 def api_ocr_test():
-    """API endpoint to test OCR on uploaded image with detailed error handling"""
+    """Run OCR on an uploaded passport/NIC image and return the extracted fields."""
+    file = request.files.get('image')
+    doc_type = request.form.get('doc_type', 'passport')
+    if doc_type not in ('passport', 'nic'):
+        return jsonify({'success': False, 'error': 'Invalid document type'}), 400
+    if not file or not file.filename:
+        return jsonify({'success': False, 'error': 'No image provided'}), 400
+    if not allowed_file(file.filename, Config.ALLOWED_PHOTO_EXTENSIONS):
+        return jsonify({'success': False, 'error': 'Invalid file type'}), 400
+
+    ext = file.filename.rsplit('.', 1)[1].lower()
+    temp_dir = os.path.join(Config.UPLOAD_FOLDER, 'temp')
+    os.makedirs(temp_dir, exist_ok=True)
+    temp_path = os.path.join(temp_dir, f"ocr_{uuid.uuid4().hex}.{ext}")
     try:
-        print("=" * 50)
-        print("OCR API CALLED")
-        print("=" * 50)
-
-        # Check if image is in request
-        if 'image' not in request.files:
-            print("ERROR: No image in request")
-            return jsonify({
-                'success': False,
-                'error': 'No image provided',
-                'debug': 'image field missing'
-            }), 400
-
-        file = request.files['image']
-        doc_type = request.form.get('doc_type', 'passport')
-
-        print(f"File received: {file.filename}")
-        print(f"Content type: {file.content_type}")
-        print(f"Document type: {doc_type}")
-
-        # Check if file is valid
-        if not file or file.filename == '':
-            print("ERROR: Empty filename")
-            return jsonify({
-                'success': False,
-                'error': 'Empty file',
-                'debug': 'filename is empty'
-            }), 400
-
-        # Check file extension
-        if not allowed_file(file.filename, Config.ALLOWED_PHOTO_EXTENSIONS):
-            print(f"ERROR: Invalid file extension: {file.filename}")
-            return jsonify({
-                'success': False,
-                'error': 'Invalid file type',
-                'debug': f'Allowed extensions: {Config.ALLOWED_PHOTO_EXTENSIONS}'
-            }), 400
-
-        # Create temp directory if it doesn't exist
-        temp_dir = os.path.join(Config.UPLOAD_FOLDER, 'temp')
-        os.makedirs(temp_dir, exist_ok=True)
-
-        # Save file with unique name
-        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-        safe_filename = f"temp_{timestamp}_{secure_filename(file.filename)}"
-        temp_path = os.path.join(temp_dir, safe_filename)
-
-        print(f"Saving to: {temp_path}")
         file.save(temp_path)
-
-        # Check if file was saved
-        if not os.path.exists(temp_path):
-            print("ERROR: File was not saved")
-            return jsonify({
-                'success': False,
-                'error': 'Failed to save file',
-                'debug': 'file save failed'
-            }), 500
-
-        file_size = os.path.getsize(temp_path)
-        print(f"File saved successfully. Size: {file_size} bytes")
-
-        # Process with OCR based on document type
         try:
-            if doc_type == 'passport':
-                print("Processing passport with OCR...")
-                result = ocr_engine.extract_text_from_passport(temp_path)
-                print(f"Passport OCR result: {result}")
+            from PIL import Image
+            with Image.open(temp_path) as img:
+                img.verify()
+        except Exception:
+            return jsonify({'success': False, 'error': 'The file is not a valid image'}), 400
 
-                # Ensure we have a dictionary
-                if result is None:
-                    result = {}
-
-                response_data = {
-                    'success': True,
-                    'full_name': result.get('full_name', ''),
-                    'surname': result.get('surname', ''),
-                    'other_names': result.get('other_names', ''),
-                    'given_name': result.get('given_name', ''),
-                    'passport_id': result.get('passport_id', ''),
-                    'birthday': result.get('birthday', ''),
-                    'age': result.get('age', 0),
-                    'nic_no': result.get('nic_no', ''),
-                    'doc_type': doc_type,
-                    'debug': 'processed with passport OCR'
-                }
-            else:
-                print(f"Processing {doc_type} with document OCR...")
-                result = ocr_engine.extract_from_document(temp_path, doc_type)
-                print(f"Document OCR result: {result}")
-
-                if result is None:
-                    result = {'success': False, 'error': 'No result from OCR engine'}
-
-                response_data = {
-                    'success': result.get('success', False),
-                    'raw_prediction': result.get('raw_prediction', ''),
-                    'confidence': result.get('confidence', 0),
-                    'alternatives': result.get('alternatives', []),
-                    'needs_review': result.get('needs_review', False),
-                    'doc_type': doc_type,
-                    'debug': 'processed with document OCR'
-                }
-
-            # Clean up temp file
-            try:
-                os.remove(temp_path)
-                print(f"Temp file removed: {temp_path}")
-            except Exception as e:
-                print(f"Warning: Could not remove temp file: {e}")
-
-            print(f"Sending response: {response_data}")
-            return jsonify(response_data)
-
-        except Exception as e:
-            print(f"ERROR during OCR processing: {str(e)}")
-            import traceback
-            traceback.print_exc()
-
-            # Clean up temp file if it exists
-            if os.path.exists(temp_path):
-                try:
-                    os.remove(temp_path)
-                except:
-                    pass
-
-            return jsonify({
-                'success': False,
-                'error': f'OCR processing failed: {str(e)}',
-                'debug': 'exception in OCR processing',
-                'traceback': traceback.format_exc()
-            }), 500
-
-    except Exception as e:
-        print(f"UNHANDLED EXCEPTION: {str(e)}")
-        import traceback
-        traceback.print_exc()
-        return jsonify({
-            'success': False,
-            'error': f'Server error: {str(e)}',
-            'debug': 'unhandled exception'
-        }), 500
-
-
-# ==================== Debug Routes ====================
-
-@app.route('/debug/routes')
-def debug_routes():
-    """List all registered routes (for debugging)"""
-    routes = []
-    for rule in app.url_map.iter_rules():
-        routes.append({
-            'endpoint': rule.endpoint,
-            'methods': list(rule.methods),
-            'path': str(rule)
-        })
-    return jsonify(routes)
-
-
-@app.route('/test_db')
-def test_db():
-    """Test database connection"""
-    try:
-        test_id = mongo.db.test.insert_one({'test': 'connection', 'time': datetime.now()}).inserted_id
-        test_doc = mongo.db.test.find_one({'_id': test_id})
-        mongo.db.test.delete_one({'_id': test_id})
-
-        return jsonify({
-            'status': 'success',
-            'message': 'MongoDB connection working!',
-            'test_doc': str(test_doc)
-        })
-    except Exception as e:
-        return jsonify({
-            'status': 'error',
-            'message': f'MongoDB connection failed: {str(e)}'
-        }), 500
+        if doc_type == 'passport':
+            result = ocr_engine.extract_text_from_passport(temp_path) or {}
+            response_data = {
+                'success': True,
+                'full_name': result.get('full_name', ''),
+                'surname': result.get('surname', ''),
+                'other_names': result.get('other_names', ''),
+                'given_name': result.get('given_name', ''),
+                'passport_id': result.get('passport_id', ''),
+                'birthday': result.get('birthday', ''),
+                'age': result.get('age', 0),
+                'nic_no': result.get('nic_no', ''),
+                'doc_type': doc_type,
+            }
+        else:
+            result = ocr_engine.extract_from_document(temp_path, doc_type) or {}
+            response_data = {
+                'success': bool(result.get('success', False)),
+                'raw_prediction': result.get('raw_prediction', ''),
+                'confidence': result.get('confidence', 0),
+                'alternatives': result.get('alternatives', []),
+                'needs_review': result.get('needs_review', False),
+                'doc_type': doc_type,
+            }
+            if not response_data['success']:
+                response_data['error'] = 'Could not read the NIC number'
+        return jsonify(response_data)
+    except Exception:
+        log.exception('OCR processing failed')
+        return jsonify({'success': False, 'error': 'OCR processing failed'}), 500
+    finally:
+        try:
+            os.remove(temp_path)
+        except OSError:
+            pass
 
 
 # Scheduled job to check for follow-ups
-@scheduler.scheduled_job('interval', hours=1)
 def check_followups():
     """Check for upcoming follow-ups and create notifications"""
     with app.app_context():
@@ -929,5 +953,12 @@ def check_followups():
                     mongo.db.notifications.insert_one(notification)
 
 
+scheduler.add_job(check_followups, 'interval', hours=1, id='check_followups', replace_existing=True)
+if Config.RUN_SCHEDULER and (os.environ.get('FLASK_DEBUG') != '1' or os.environ.get('WERKZEUG_RUN_MAIN') == 'true'):
+    scheduler.start()
+
+
 if __name__ == '__main__':
-    app.run(debug=True)
+    # Development server only. In production run:  gunicorn -c gunicorn.conf.py app:app
+    app.run(host=os.environ.get('HOST', '127.0.0.1'), port=int(os.environ.get('PORT', '5000')),
+            debug=os.environ.get('FLASK_DEBUG', '0') == '1')

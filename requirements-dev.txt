@@ -1,0 +1,5 @@
+-r requirements.txt
+# In-memory MongoDB for local testing (MONGO_URI=mongomock://)
+mongomock==4.2.0.post1
+# Windows-friendly production-like server for local testing
+waitress==3.0.0

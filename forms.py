@@ -1,7 +1,7 @@
 from flask_wtf import FlaskForm
 from wtforms import StringField, TextAreaField, IntegerField, FloatField, SelectField, BooleanField, DateField, \
     FileField, FieldList, FormField
-from wtforms.validators import DataRequired, Email, Optional, Length, ValidationError
+from wtforms.validators import DataRequired, Email, Optional, Length, ValidationError, NumberRange, Regexp
 from flask_wtf.file import FileAllowed
 from config import Config
 import re
@@ -25,10 +25,11 @@ class CandidateForm(FlaskForm):
     address_line2 = StringField('Address Line 2', validators=[Optional(), Length(max=200)])
     birthday = StringField('Birthday (DD/MM/YYYY)', validators=[DataRequired()])
     gender = SelectField('Gender', choices=[('Male', 'Male'), ('Female', 'Female')], validators=[DataRequired()])
-    age = IntegerField('Age', validators=[Optional()])
+    age = IntegerField('Age', validators=[Optional(), NumberRange(min=0, max=120)])
     current_job = StringField('Current Job', validators=[Optional(), Length(max=200)])
-    email = StringField('Email', validators=[DataRequired(), Email()])
-    mobile_no = StringField('Mobile No', validators=[DataRequired(), Length(max=20)])
+    email = StringField('Email', validators=[DataRequired(), Email(), Length(max=254)])
+    mobile_no = StringField('Mobile No', validators=[DataRequired(), Length(max=20),
+                                                     Regexp(r'^\+?[\d\s\-()]{7,20}$', message='Enter a valid phone number')])
     nic_no = StringField('NIC No', validators=[Optional(), Length(max=20)])
 
     # Passport Information
@@ -44,7 +45,7 @@ class CandidateForm(FlaskForm):
     # Visa Information
     visa_refusals = SelectField('Visa Refusals', choices=[('No', 'No'), ('Yes', 'Yes')],
                                 validators=[DataRequired()])
-    visa_refusal_details = TextAreaField('Visa Refusal Details', validators=[Optional()])
+    visa_refusal_details = TextAreaField('Visa Refusal Details', validators=[Optional(), Length(max=2000)])
 
     # Files
     photos = FileField('Candidate Photos (Max 4)', validators=[Optional()], render_kw={"multiple": True})
@@ -53,7 +54,7 @@ class CandidateForm(FlaskForm):
     nic_photo = FileField('NIC Photo', validators=[Optional()])
 
     # Payment
-    total_payment = FloatField('Total Payment', validators=[Optional()])
+    total_payment = FloatField('Total Payment', validators=[Optional(), NumberRange(min=0, max=1e9)])
 
     # Custom validation for passport number
     def validate_passport_no(self, field):
@@ -61,7 +62,7 @@ class CandidateForm(FlaskForm):
             if not field.data:
                 raise ValidationError('Passport number is required when passport status is "Having"')
             # Validate passport number format
-            if not re.match(r'^[P|N]\d{7}$', field.data):
+            if not re.match(r'^[PN]\d{7}$', field.data.strip().upper()):
                 raise ValidationError('Passport number must be in format P1234567 or N1234567')
 
     # Custom validation for birthday format
@@ -74,5 +75,5 @@ class CandidateForm(FlaskForm):
     def validate_nic_no(self, field):
         if field.data:
             # Old format: 9 digits + V
-            if not re.match(r'^\d{9}[V|v]$', field.data) and not re.match(r'^\d{12}$', field.data):
+            if not re.match(r'^\d{9}[VvXx]$', field.data) and not re.match(r'^\d{12}$', field.data):
                 raise ValidationError('NIC must be in format 940730406V or 199407300406')

@@ -2,6 +2,8 @@
 
 import os
 import re
+import uuid
+import logging
 import cv2
 import numpy as np
 import tensorflow as tf
@@ -9,6 +11,8 @@ from PIL import Image
 from datetime import datetime
 from werkzeug.utils import secure_filename
 from config import Config
+
+log = logging.getLogger(__name__)
 
 
 class CNN_OCR_Model:
@@ -47,12 +51,12 @@ class CNN_OCR_Model:
         try:
             if os.path.exists(self.model_path):
                 self.model = tf.keras.models.load_model(self.model_path, compile=False)
-                print(f"✅ CNN Model loaded from {self.model_path}")
+                log.debug(f"✅ CNN Model loaded from {self.model_path}")
             else:
-                print(f"⚠️ Model not found at {self.model_path}")
+                log.debug(f"⚠️ Model not found at {self.model_path}")
                 self.model = None
         except Exception as e:
-            print(f"❌ Error loading model: {e}")
+            log.debug(f"❌ Error loading model: {e}")
             self.model = None
 
     def preprocess_character_image(self, image_path):
@@ -85,7 +89,7 @@ class CNN_OCR_Model:
 
             return img
         except Exception as e:
-            print(f"Error preprocessing image: {e}")
+            log.debug(f"Error preprocessing image: {e}")
             return None
 
     def predict_character(self, image_path):
@@ -147,7 +151,7 @@ class CNN_OCR_Model:
                 result['corrected_prediction'] = corrected_char
                 result['correction_reason'] = self.context_rules[context]['description']
                 result['needs_review'] = False  # Automatic correction applied
-                print(f"🔄 Context correction: '{predicted_char}' → '{corrected_char}' in {context} context")
+                log.debug(f"🔄 Context correction: '{predicted_char}' → '{corrected_char}' in {context} context")
 
         return result
 
@@ -178,7 +182,7 @@ class ImageTextExtractor:
 
             return text
         except Exception as e:
-            print(f"Error extracting text: {e}")
+            log.debug(f"Error extracting text: {e}")
             return ""
 
     def extract_passport_info(self, text):
@@ -195,7 +199,7 @@ class ImageTextExtractor:
 
         # Clean text - remove extra spaces and newlines
         text = ' '.join(text.split())
-        print(f"Cleaned OCR Text: {text}")  # Debug print
+        log.debug(f"Cleaned OCR Text: {text}")  # Debug print
 
         # Extract Surname - Looking for "Surname" or similar indicators
         surname_patterns = [
@@ -211,7 +215,7 @@ class ImageTextExtractor:
             if match:
                 surname = match.group(1) if '(' in pattern else match.group()
                 info['surname'] = surname.strip()
-                print(f"Found surname: {info['surname']}")
+                log.debug(f"Found surname: {info['surname']}")
                 break
 
         # If specific pattern doesn't work, try to find all-caps words at beginning
@@ -222,7 +226,7 @@ class ImageTextExtractor:
             if caps_matches and len(caps_matches) > 0:
                 # First all-caps block might be surname
                 info['surname'] = caps_matches[0].strip()
-                print(f"Found surname from caps: {info['surname']}")
+                log.debug(f"Found surname from caps: {info['surname']}")
 
         # Extract Given Name/Other Names
         given_name_patterns = [
@@ -238,7 +242,7 @@ class ImageTextExtractor:
             if match:
                 given_name = match.group(1) if '(' in pattern else match.group()
                 info['given_name'] = given_name.strip()
-                print(f"Found given name: {info['given_name']}")
+                log.debug(f"Found given name: {info['given_name']}")
                 break
 
         # If given name not found with patterns, try to find after surname
@@ -251,18 +255,18 @@ class ImageTextExtractor:
                 name_match = re.search(r'\b([A-Z][a-zA-Z]+\s+[A-Z][a-zA-Z]+\s*[A-Za-z]*)\b', after_surname)
                 if name_match:
                     info['given_name'] = name_match.group(1).strip()
-                    print(f"Found given name after surname: {info['given_name']}")
+                    log.debug(f"Found given name after surname: {info['given_name']}")
 
         # Combine surname and given name for full name
         if info['surname'] and info['given_name']:
             info['full_name'] = f"{info['given_name']} {info['surname']}"
-            print(f"Combined full name: {info['full_name']}")
+            log.debug(f"Combined full name: {info['full_name']}")
         elif info['surname']:
             info['full_name'] = info['surname']
-            print(f"Full name (surname only): {info['full_name']}")
+            log.debug(f"Full name (surname only): {info['full_name']}")
         elif info['given_name']:
             info['full_name'] = info['given_name']
-            print(f"Full name (given name only): {info['full_name']}")
+            log.debug(f"Full name (given name only): {info['full_name']}")
         else:
             # Try to extract full name as a fallback
             name_patterns_fallback = [
@@ -274,7 +278,7 @@ class ImageTextExtractor:
                 match = re.search(pattern, text, re.IGNORECASE)
                 if match:
                     info['full_name'] = match.group(1).strip()
-                    print(f"Fallback full name: {info['full_name']}")
+                    log.debug(f"Fallback full name: {info['full_name']}")
                     break
 
         # Extract Passport ID - Format: P1234567 or N1234567
@@ -292,7 +296,7 @@ class ImageTextExtractor:
                 # Validate format
                 if re.match(r'^[P|N]\d{7}$', passport_id):
                     info['passport_id'] = passport_id
-                    print(f"Found passport ID: {info['passport_id']}")
+                    log.debug(f"Found passport ID: {info['passport_id']}")
                     break
 
         # Extract Birthday (multiple formats)
@@ -327,7 +331,7 @@ class ImageTextExtractor:
                             info['birthday'] = f"{parts[0].zfill(2)}/{parts[1].zfill(2)}/{year}"
                         else:
                             info['birthday'] = f"{parts[0].zfill(2)}/{parts[1].zfill(2)}/{parts[2]}"
-                        print(f"Found birthday: {info['birthday']}")
+                        log.debug(f"Found birthday: {info['birthday']}")
                         break
                 except:
                     pass
@@ -338,7 +342,7 @@ class ImageTextExtractor:
                 birth_date = datetime.strptime(info['birthday'], '%d/%m/%Y')
                 today = datetime.now()
                 info['age'] = today.year - birth_date.year - ((today.month, today.day) < (birth_date.month, birth_date.day))
-                print(f"Calculated age: {info['age']}")
+                log.debug(f"Calculated age: {info['age']}")
             except:
                 pass
 
@@ -358,10 +362,10 @@ class ImageTextExtractor:
                 # Validate format
                 if re.match(r'^\d{9}[V|v]$', nic) or re.match(r'^\d{12}$', nic):
                     info['nic_no'] = nic
-                    print(f"Found NIC: {info['nic_no']}")
+                    log.debug(f"Found NIC: {info['nic_no']}")
                     break
 
-        print(f"\n📊 Final Extracted Info: {info}")
+        log.debug(f"\n📊 Final Extracted Info: {info}")
         return info
 
 
@@ -384,30 +388,30 @@ class SriLankanPassportExtractor:
             'nic_no': ''
         }
 
-        print(f"\n🔍 Processing Sri Lankan passport text...")
+        log.debug(f"\n🔍 Processing Sri Lankan passport text...")
 
         # First, look for MRZ line (contains PBLKA pattern)
         mrz_line = self.extract_mrz_line(text)
         if mrz_line:
-            print(f"Found MRZ line: {mrz_line}")
+            log.debug(f"Found MRZ line: {mrz_line}")
             mrz_info = self.parse_mrz_line(mrz_line)
             if mrz_info:
                 info.update(mrz_info)
-                print(f"Extracted from MRZ: {mrz_info}")
+                log.debug(f"Extracted from MRZ: {mrz_info}")
 
         # Extract NIC from the end of MRZ line (12 digits before <<38)
         if not info['nic_no']:
             nic_from_mrz = self.extract_nic_from_mrz(text)
             if nic_from_mrz:
                 info['nic_no'] = nic_from_mrz
-                print(f"Found NIC from MRZ end: {info['nic_no']}")
+                log.debug(f"Found NIC from MRZ end: {info['nic_no']}")
 
         # Extract NIC from text (look for ID No. pattern) as fallback
         if not info['nic_no']:
             nic_from_text = self.extract_nic_from_text(text)
             if nic_from_text:
                 info['nic_no'] = nic_from_text
-                print(f"Found NIC from text: {info['nic_no']}")
+                log.debug(f"Found NIC from text: {info['nic_no']}")
 
         # Extract Passport ID if not already found
         if not info['passport_id']:
@@ -422,7 +426,7 @@ class SriLankanPassportExtractor:
                     passport_id = match.group(1)
                     if re.match(r'^[N|P]\d{7}$', passport_id):
                         info['passport_id'] = passport_id
-                        print(f"Found passport ID: {info['passport_id']}")
+                        log.debug(f"Found passport ID: {info['passport_id']}")
                         break
 
         # Extract Birthday if not already found
@@ -438,7 +442,7 @@ class SriLankanPassportExtractor:
                 if match:
                     birthday = match.group(1).replace('-', '/')
                     info['birthday'] = birthday
-                    print(f"Found birthday: {info['birthday']}")
+                    log.debug(f"Found birthday: {info['birthday']}")
 
                     # Calculate age
                     try:
@@ -448,7 +452,7 @@ class SriLankanPassportExtractor:
                         if (today.month, today.day) < (birth_date.month, birth_date.day):
                             age -= 1
                         info['age'] = age
-                        print(f"Calculated age: {info['age']}")
+                        log.debug(f"Calculated age: {info['age']}")
                     except:
                         pass
                     break
@@ -494,13 +498,13 @@ class SriLankanPassportExtractor:
 
         # Remove spaces and clean up
         mrz_line = mrz_line.strip()
-        print(f"Parsing MRZ: {mrz_line}")
+        log.debug(f"Parsing MRZ: {mrz_line}")
 
         # Expected format: PBLKAPRADHANA<MUDIYANSELAGE<<ISURANGA<NIPUN< N9467845<6LKA9403132M3204201199407300406<<38
 
         # Remove PBLKA prefix
         mrz_without_prefix = mrz_line.replace('PBLKA', '')
-        print(f"MRZ without prefix: {mrz_without_prefix}")
+        log.debug(f"MRZ without prefix: {mrz_without_prefix}")
 
         # Split by '<<' to separate surname from other names
         if '<<' in mrz_without_prefix:
@@ -509,7 +513,7 @@ class SriLankanPassportExtractor:
             # Clean surname (replace '<' with space)
             surname = surname_part.replace('<', ' ').strip()
             info['surname'] = surname
-            print(f"Extracted surname: {info['surname']}")
+            log.debug(f"Extracted surname: {info['surname']}")
 
             # Process the rest for other names
             # Split remaining by '<' until we hit numbers or end
@@ -524,17 +528,17 @@ class SriLankanPassportExtractor:
             # Join other names with spaces
             other_names = ' '.join(other_names_parts).strip()
             info['other_names'] = other_names
-            print(f"Extracted other names: {info['other_names']}")
+            log.debug(f"Extracted other names: {info['other_names']}")
 
             # Combine for full name
             info['full_name'] = f"{info['surname']} {info['other_names']}"
-            print(f"Combined full name: {info['full_name']}")
+            log.debug(f"Combined full name: {info['full_name']}")
 
         # Extract passport number (N followed by 7 digits)
         passport_match = re.search(r'([N|P]\d{7})', mrz_line)
         if passport_match:
             info['passport_id'] = passport_match.group(1)
-            print(f"Found passport ID from MRZ: {info['passport_id']}")
+            log.debug(f"Found passport ID from MRZ: {info['passport_id']}")
 
         # Extract birthday from MRZ (embedded in the numbers)
         # In the MRZ: 9403132M3204201
@@ -550,7 +554,7 @@ class SriLankanPassportExtractor:
                 full_year = 1900 + year_int
 
             info['birthday'] = f"{day}/{month}/{full_year}"
-            print(f"Found birthday from MRZ: {info['birthday']}")
+            log.debug(f"Found birthday from MRZ: {info['birthday']}")
 
             # Calculate age
             try:
@@ -560,7 +564,7 @@ class SriLankanPassportExtractor:
                 if (today.month, today.day) < (birth_date.month, birth_date.day):
                     age -= 1
                 info['age'] = age
-                print(f"Calculated age from MRZ: {info['age']}")
+                log.debug(f"Calculated age from MRZ: {info['age']}")
             except:
                 pass
 
@@ -569,14 +573,14 @@ class SriLankanPassportExtractor:
     def extract_nic_from_text(self, text):
         """Extract NIC from text looking for ID No. patterns"""
 
-        print("\n🔍 Looking for NIC in text...")
+        log.debug("\n🔍 Looking for NIC in text...")
 
         # Pattern 1: Look for "ID No." followed by 12 digits
         pattern1 = r'ID\s*No[.:\s]*(\d{12})'
         match1 = re.search(pattern1, text, re.IGNORECASE)
         if match1:
             nic = match1.group(1)
-            print(f"Found 12-digit NIC from ID No.: {nic}")
+            log.debug(f"Found 12-digit NIC from ID No.: {nic}")
             return nic
 
         # Pattern 2: Look for "ID No." followed by 9 digits + V
@@ -584,7 +588,7 @@ class SriLankanPassportExtractor:
         match2 = re.search(pattern2, text, re.IGNORECASE)
         if match2:
             nic = match2.group(1)
-            print(f"Found 10-digit NIC with V from ID No.: {nic}")
+            log.debug(f"Found 10-digit NIC with V from ID No.: {nic}")
             return nic
 
         # Pattern 3: Look for "NIC" followed by 12 digits
@@ -592,7 +596,7 @@ class SriLankanPassportExtractor:
         match3 = re.search(pattern3, text, re.IGNORECASE)
         if match3:
             nic = match3.group(1)
-            print(f"Found 12-digit NIC from NIC field: {nic}")
+            log.debug(f"Found 12-digit NIC from NIC field: {nic}")
             return nic
 
         # Pattern 4: Look for "NIC" followed by 9 digits + V
@@ -600,7 +604,7 @@ class SriLankanPassportExtractor:
         match4 = re.search(pattern4, text, re.IGNORECASE)
         if match4:
             nic = match4.group(1)
-            print(f"Found 10-digit NIC with V from NIC field: {nic}")
+            log.debug(f"Found 10-digit NIC with V from NIC field: {nic}")
             return nic
 
         # Pattern 5: Look for standalone 12-digit number that looks like a NIC
@@ -611,7 +615,7 @@ class SriLankanPassportExtractor:
             year, month, day = match
             if 1900 <= int(year) <= 2025 and 1 <= int(month) <= 12 and 1 <= int(day) <= 31:
                 nic = f"{year}{month}{day}{int(month) + int(day):02d}04"
-                print(f"Found potential 12-digit NIC: {nic}")
+                log.debug(f"Found potential 12-digit NIC: {nic}")
                 return nic
 
         # Pattern 6: Look for standalone 10-digit number ending with V
@@ -619,10 +623,10 @@ class SriLankanPassportExtractor:
         match6 = re.search(pattern6, text)
         if match6:
             nic = match6.group(1)
-            print(f"Found 10-digit NIC with V: {nic}")
+            log.debug(f"Found 10-digit NIC with V: {nic}")
             return nic
 
-        print("No NIC found in text")
+        log.debug("No NIC found in text")
         return None
 
     def extract_from_visible_text(self, text, info):
@@ -643,7 +647,7 @@ class SriLankanPassportExtractor:
                 if clean_line.strip():
                     name_candidates.append(clean_line.strip())
 
-        print(f"Name candidates from visible text: {name_candidates}")
+        log.debug(f"Name candidates from visible text: {name_candidates}")
 
         if len(name_candidates) >= 2:
             info['surname'] = name_candidates[0]
@@ -651,7 +655,7 @@ class SriLankanPassportExtractor:
             other_names = ' '.join(name_candidates[1:])
             info['other_names'] = other_names
             info['full_name'] = f"{info['surname']} {info['other_names']}"
-            print(f"Extracted names from visible text: {info['full_name']}")
+            log.debug(f"Extracted names from visible text: {info['full_name']}")
 
 
 class HybridOCR:
@@ -666,14 +670,14 @@ class HybridOCR:
         if cnn_model_path and os.path.exists(cnn_model_path):
             try:
                 self.cnn_model = CNN_OCR_Model(cnn_model_path)
-                print(f"✅ CNN Model loaded from {cnn_model_path}")
+                log.debug(f"✅ CNN Model loaded from {cnn_model_path}")
             except Exception as e:
-                print(f"⚠️ Could not load CNN model: {e}")
-                print("   Using Tesseract only")
+                log.debug(f"⚠️ Could not load CNN model: {e}")
+                log.debug("   Using Tesseract only")
         else:
-            print("⚠️ CNN model not found, using Tesseract only")
+            log.debug("⚠️ CNN model not found, using Tesseract only")
 
-        print("✅ Hybrid OCR initialized" + (" (CNN + Tesseract)" if self.cnn_model else " (Tesseract only)"))
+        log.debug("✅ Hybrid OCR initialized" + (" (CNN + Tesseract)" if self.cnn_model else " (Tesseract only)"))
 
     def extract_text_from_passport(self, image_path):
         """Extract text from passport image with Sri Lankan passport support"""
@@ -686,19 +690,19 @@ class HybridOCR:
             # Store for debugging
             self.tesseract.last_extracted_text = text
 
-            print(f"\n📝 Raw OCR Text (first 500 chars):")
-            print(f"{text[:500]}...")
+            log.debug(f"\n📝 Raw OCR Text (first 500 chars):")
+            log.debug(f"{text[:500]}...")
 
             # Check if it might be a Sri Lankan passport
             if 'SRI LANKA' in text.upper() or 'LKA' in text.upper() or 'PBLKA' in text:
-                print("🇱🇰 Detected Sri Lankan passport, using specialized extractor")
+                log.debug("🇱🇰 Detected Sri Lankan passport, using specialized extractor")
                 return self.sri_lankan_extractor.extract_from_text(text)
             else:
                 # Use regular passport extraction
                 return self.tesseract.extract_passport_info(text)
 
         except Exception as e:
-            print(f"⚠️ Tesseract extraction failed: {e}")
+            log.debug(f"⚠️ Tesseract extraction failed: {e}")
             return {}
 
     def extract_from_document(self, image_path, doc_type='general'):
@@ -720,49 +724,67 @@ class HybridOCR:
             return {'text': text, 'success': True, 'source': 'tesseract'}
 
 
-def save_uploaded_file(file, subfolder):
-    """Save uploaded file and return the filename"""
-    if file and file.filename:
-        filename = secure_filename(file.filename)
-        name, ext = os.path.splitext(filename)
-        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-        filename = f"{name}_{timestamp}{ext}"
+# Magic-byte signatures used to verify that an upload really is what its extension claims
+_SIGNATURES = {
+    'pdf': [(0, b'%PDF')],
+    'doc': [(0, b'\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1')],
+    'docx': [(0, b'PK\x03\x04')],
+    'webm': [(0, b'\x1a\x45\xdf\xa3')],
+    'mkv': [(0, b'\x1a\x45\xdf\xa3')],
+    'mp4': [(4, b'ftyp')],
+    'mov': [(4, b'ftyp'), (4, b'moov'), (4, b'wide'), (4, b'mdat'), (4, b'free')],
+    'avi': [(0, b'RIFF')],
+}
+_IMAGE_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp'}
 
-        # Create subfolder if it doesn't exist
-        upload_path = os.path.join(Config.UPLOAD_FOLDER, subfolder)
-        os.makedirs(upload_path, exist_ok=True)
 
-        # Save file
-        file_path = os.path.join(upload_path, filename)
-        file.save(file_path)
+def _extension(filename):
+    return filename.rsplit('.', 1)[1].lower() if filename and '.' in filename else ''
 
-        # Check if file was actually saved
-        if os.path.exists(file_path):
-            print(f"✅ File saved successfully: {file_path}")
-            return f"uploads/{subfolder}/{filename}"
-        else:
-            print(f"❌ Failed to save file: {file_path}")
-            return None
-    return None
 
-# In utils.py, replace the allowed_file function with this improved version
+def file_content_matches(file, ext):
+    """Return True when the uploaded file's bytes match its extension."""
+    stream = file.stream
+    pos = stream.tell()
+    try:
+        if ext in _IMAGE_EXTENSIONS:
+            try:
+                with Image.open(stream) as img:
+                    img.verify()
+                return True
+            except Exception:
+                return False
+        header = stream.read(16)
+        return any(header[off:off + len(sig)] == sig for off, sig in _SIGNATURES.get(ext, []))
+    finally:
+        stream.seek(pos)
+
+
+def save_uploaded_file(file, subfolder, allowed_extensions=None):
+    """Validate and save an uploaded file under the private upload folder.
+
+    Returns the stored relative path ("<subfolder>/<random-name>.<ext>") or None.
+    Files get random, unguessable names; the original name is never used on disk.
+    """
+    if not file or not file.filename:
+        return None
+    ext = _extension(secure_filename(file.filename)) or _extension(file.filename)
+    allowed = allowed_extensions or Config.ALLOWED_EXTENSIONS
+    if ext not in allowed:
+        log.warning("Rejected upload with disallowed extension: %r", ext)
+        return None
+    if not file_content_matches(file, ext):
+        log.warning("Rejected upload whose content does not match .%s", ext)
+        return None
+
+    upload_path = os.path.join(Config.UPLOAD_FOLDER, subfolder)
+    os.makedirs(upload_path, exist_ok=True)
+    filename = f"{datetime.now().strftime('%Y%m%d')}_{uuid.uuid4().hex}.{ext}"
+    file_path = os.path.join(upload_path, filename)
+    file.save(file_path)
+    return f"{subfolder}/{filename}" if os.path.exists(file_path) else None
+
 
 def allowed_file(filename, allowed_extensions):
-    """Check if file extension is allowed
-
-    Args:
-        filename: The filename to check
-        allowed_extensions: A set or list of allowed extensions (without dots)
-
-    Returns:
-        bool: True if file extension is allowed
-    """
-    # Convert to set if it's a list
-    if isinstance(allowed_extensions, list):
-        allowed_extensions = set(allowed_extensions)
-
-    # Ensure we're working with lowercase extensions
-    if '.' in filename:
-        ext = filename.rsplit('.', 1)[1].lower()
-        return ext in allowed_extensions
-    return False
+    """Check if file extension is allowed"""
+    return bool(filename) and _extension(filename) in set(allowed_extensions)
