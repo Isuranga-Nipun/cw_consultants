@@ -1,6 +1,38 @@
-# CW Consultants – Candidate Registration System
+# CW_Consultations
 
-A Flask + MongoDB app for registering visa candidates. It reads passport/NIC details with OCR (a TensorFlow CNN plus Tesseract) and tracks payments, documents and follow-ups.
+> Professional consulting services tailored to your business needs.
+
+## 📌 Overview
+
+CW_Consultations is a consulting firm dedicated to delivering strategic advice, operational improvements, and innovative solutions to clients across various industries.
+
+## 🚀 Services
+
+- **Business Strategy** – Market analysis, growth planning, and competitive positioning
+- **Operations Consulting** – Process optimization and efficiency improvements
+- **Financial Advisory** – Budgeting, forecasting, and financial planning
+- **Technology Consulting** – Digital transformation and IT strategy
+- **HR & Organizational Development** – Talent management and organizational design
+
+## 🏢 About Us
+
+We partner with businesses of all sizes — from startups to enterprises — to solve complex challenges and unlock new opportunities. Our team brings deep industry expertise and a client-first approach to every engagement.
+
+## 📞 Contact
+
+| Channel | Details |
+|--------|---------|
+| 🌐 Website | [www.cwconsultations.com](https://www.cwconsultations.com) |
+| 📧 Email | info@cwconsultations.com |
+| 📍 Location | Colombo, Sri Lanka |
+
+## 📄 License
+
+© 2026 CW_Consultations. All rights reserved.
+
+---
+
+# Technical Guide
 
 ## Run locally (Windows)
 ```powershell

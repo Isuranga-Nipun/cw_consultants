@@ -9,7 +9,7 @@ Flask-Limiter==3.8.0
 python-dotenv==1.0.1
 
 # Database
-pymongo[srv]==4.8.0
+pymongo==4.8.0
 
 # OCR / ML (CPU-only TensorFlow keeps the image small)
 tensorflow-cpu==2.17.0
@@ -22,3 +22,6 @@ pytesseract==0.3.10
 # Scheduling & serving
 APScheduler==3.10.4
 gunicorn==23.0.0
+
+# Added on main (not imported by the app yet)
+fastapi==0.117.1
